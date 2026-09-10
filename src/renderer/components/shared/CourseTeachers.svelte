@@ -1,6 +1,6 @@
 <script lang="ts">
   import AcademicPicker from './AcademicPicker.svelte'
-  import MonoButton from '../mono/MonoButton.svelte'
+  import Button from '../ui/Button.svelte'
   import type { AcademicData } from '../../../shared/schemas/academic'
   let {
     value,
@@ -41,18 +41,18 @@
             )}
           ><option value="main">ครูหลัก</option><option value="assistant">ครูผู้ช่วย</option
           ></select
-        ><MonoButton
-          variant="ghost"
+        ><Button
+          variant="invisible"
           aria-label={`ลบผู้สอน ${index + 1}`}
           {disabled}
-          onclick={() => onchange(value.filter((_, i) => i !== index))}>ลบ</MonoButton
+          onclick={() => onchange(value.filter((_, i) => i !== index))}>ลบ</Button
         >
-      </div>{/each}<MonoButton
-      variant="secondary"
+      </div>{/each}<Button
+      variant="default"
       disabled={disabled || value.length >= 50}
       onclick={() =>
         onchange([...value, { teacherId: '', role: value.length ? 'assistant' : 'main' }])}
-      >เพิ่มผู้สอน</MonoButton
+      >เพิ่มผู้สอน</Button
     >
   </div>
 </fieldset>

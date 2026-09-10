@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MonoInput from './MonoInput.svelte'
+  import TextInput from './TextInput.svelte'
   let {
     value = $bindable(''),
     id,
@@ -17,4 +17,4 @@
   } = $props()
 </script>
 
-<MonoInput type="date" {id} {required} {min} {max} aria-label={label} bind:value />
+<TextInput type="date" {id} {required} {min} {max} aria-label={label} bind:value />

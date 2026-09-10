@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MonoButton from './MonoButton.svelte'
+  import Button from './Button.svelte'
   let {
     page,
     pageSize,
@@ -12,10 +12,10 @@
 <nav class="row between" aria-label="แบ่งหน้าข้อมูล">
   <span class="muted">{total.toLocaleString('th-TH')} รายการ · หน้า {page} / {pages}</span>
   <div class="row">
-    <MonoButton variant="secondary" disabled={page <= 1} onclick={() => onchange(page - 1)}
-      >ก่อนหน้า</MonoButton
-    ><MonoButton variant="secondary" disabled={page >= pages} onclick={() => onchange(page + 1)}
-      >ถัดไป</MonoButton
+    <Button variant="default" disabled={page <= 1} onclick={() => onchange(page - 1)}
+      >ก่อนหน้า</Button
+    ><Button variant="default" disabled={page >= pages} onclick={() => onchange(page + 1)}
+      >ถัดไป</Button
     >
   </div>
 </nav>

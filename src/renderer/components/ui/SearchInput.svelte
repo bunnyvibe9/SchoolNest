@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MonoInput from './MonoInput.svelte'
+  import TextInput from './TextInput.svelte'
   let {
     value = $bindable(''),
     label = 'ค้นหา',
@@ -7,4 +7,4 @@
   }: { value?: string; label?: string; placeholder?: string } = $props()
 </script>
 
-<MonoInput type="search" aria-label={label} {placeholder} bind:value />
+<TextInput type="search" aria-label={label} {placeholder} bind:value />

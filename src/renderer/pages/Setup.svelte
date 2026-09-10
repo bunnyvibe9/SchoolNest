@@ -1,9 +1,9 @@
 <script lang="ts">
-  import MonoButton from '../components/mono/MonoButton.svelte'
-  import MonoInput from '../components/mono/MonoInput.svelte'
-  import MonoTextarea from '../components/mono/MonoTextarea.svelte'
-  import MonoFormField from '../components/mono/MonoFormField.svelte'
-  import MonoDatePicker from '../components/mono/MonoDatePicker.svelte'
+  import Button from '../components/ui/Button.svelte'
+  import TextInput from '../components/ui/TextInput.svelte'
+  import Textarea from '../components/ui/Textarea.svelte'
+  import FormControl from '../components/ui/FormControl.svelte'
+  import DateInput from '../components/ui/DateInput.svelte'
   import { setupSchema, type SetupInput } from '../../shared/schemas/setup'
   import { message, unwrap } from '../utils/result'
   let { oncomplete }: { oncomplete: () => Promise<void> } = $props()
@@ -69,7 +69,7 @@
 <div class="auth-shell">
   <aside class="auth-aside">
     <div>
-      <div class="brand">SCHOOL/</div>
+      <div class="brand">School Manager</div>
       <p class="muted">ระบบบริหารจัดการโรงเรียน</p>
       <ol class="step-list">
         {#each steps as label, index (label)}<li
@@ -104,113 +104,113 @@
           </p>
         {:else if step === 1}
           <div class="field-grid">
-            <MonoFormField id="school-code" label="รหัสโรงเรียน" required
-              ><MonoInput
+            <FormControl id="school-code" label="รหัสโรงเรียน" required
+              ><TextInput
                 id="school-code"
                 required
                 maxlength={30}
                 bind:value={data.school.code}
-              /></MonoFormField
-            ><MonoFormField id="school-name" label="ชื่อโรงเรียน (ไทย)" required
-              ><MonoInput
+              /></FormControl
+            ><FormControl id="school-name" label="ชื่อโรงเรียน (ไทย)" required
+              ><TextInput
                 id="school-name"
                 required
                 maxlength={200}
                 bind:value={data.school.nameTh}
-              /></MonoFormField
+              /></FormControl
             >
           </div>
-          <MonoFormField id="school-en" label="ชื่อโรงเรียน (อังกฤษ)"
-            ><MonoInput
+          <FormControl id="school-en" label="ชื่อโรงเรียน (อังกฤษ)"
+            ><TextInput
               id="school-en"
               maxlength={200}
               bind:value={data.school.nameEn}
-            /></MonoFormField
+            /></FormControl
           >
-          <MonoFormField id="school-address" label="ที่อยู่"
-            ><MonoTextarea
+          <FormControl id="school-address" label="ที่อยู่"
+            ><Textarea
               id="school-address"
               rows={3}
               maxlength={1000}
               bind:value={data.school.address}
-            /></MonoFormField
+            /></FormControl
           >
           <div class="field-grid">
-            <MonoFormField id="school-phone" label="โทรศัพท์"
-              ><MonoInput
+            <FormControl id="school-phone" label="โทรศัพท์"
+              ><TextInput
                 id="school-phone"
                 type="tel"
                 maxlength={30}
                 bind:value={data.school.phone}
-              /></MonoFormField
-            ><MonoFormField id="school-email" label="อีเมล"
-              ><MonoInput
+              /></FormControl
+            ><FormControl id="school-email" label="อีเมล"
+              ><TextInput
                 id="school-email"
                 type="email"
                 bind:value={data.school.email}
-              /></MonoFormField
+              /></FormControl
             >
           </div>
         {:else if step === 2}
-          <MonoFormField id="year-name" label="ปีการศึกษา" hint="เช่น 2569" required
-            ><MonoInput
+          <FormControl id="year-name" label="ปีการศึกษา" hint="เช่น 2569" required
+            ><TextInput
               id="year-name"
               required
               maxlength={200}
               bind:value={data.academicYear.name}
-            /></MonoFormField
+            /></FormControl
           >
           <div class="field-grid">
-            <MonoFormField id="year-start" label="วันเริ่มต้น" required
-              ><MonoDatePicker
+            <FormControl id="year-start" label="วันเริ่มต้น" required
+              ><DateInput
                 id="year-start"
                 required
                 bind:value={data.academicYear.startDate}
-              /></MonoFormField
-            ><MonoFormField id="year-end" label="วันสิ้นสุด" required
-              ><MonoDatePicker
+              /></FormControl
+            ><FormControl id="year-end" label="วันสิ้นสุด" required
+              ><DateInput
                 id="year-end"
                 required
                 min={data.academicYear.startDate}
                 bind:value={data.academicYear.endDate}
-              /></MonoFormField
+              /></FormControl
             >
           </div>
         {:else if step === 3}
-          <MonoFormField id="semester-name" label="ชื่อภาคเรียน" required
-            ><MonoInput
+          <FormControl id="semester-name" label="ชื่อภาคเรียน" required
+            ><TextInput
               id="semester-name"
               required
               maxlength={200}
               bind:value={data.semester.name}
-            /></MonoFormField
+            /></FormControl
           >
           <div class="field-grid">
-            <MonoFormField id="term-start" label="วันเริ่มต้น" required
-              ><MonoDatePicker
+            <FormControl id="term-start" label="วันเริ่มต้น" required
+              ><DateInput
                 id="term-start"
                 required
                 min={data.academicYear.startDate}
                 max={data.academicYear.endDate}
                 bind:value={data.semester.startDate}
-              /></MonoFormField
-            ><MonoFormField id="term-end" label="วันสิ้นสุด" required
-              ><MonoDatePicker
+              /></FormControl
+            ><FormControl id="term-end" label="วันสิ้นสุด" required
+              ><DateInput
                 id="term-end"
                 required
                 min={data.semester.startDate || data.academicYear.startDate}
                 max={data.academicYear.endDate}
                 bind:value={data.semester.endDate}
-              /></MonoFormField
+              /></FormControl
             >
           </div>
         {:else if step === 4}
-          <MonoFormField
+          <FormControl
             id="admin-username"
             label="ชื่อผู้ใช้"
             hint="ใช้ a–z, 0–9, จุด, ขีดกลาง หรือขีดล่าง"
             required
-            ><MonoInput
+            ><TextInput
               id="admin-username"
               required
               minlength={3}
@@ -218,10 +218,10 @@
               pattern="[a-zA-Z0-9._\-]+"
               autocomplete="username"
               bind:value={data.admin.username}
-            /></MonoFormField
+            /></FormControl
           >
-          <MonoFormField id="admin-password" label="รหัสผ่าน" hint="อย่างน้อย 12 ตัวอักษร" required
-            ><MonoInput
+          <FormControl id="admin-password" label="รหัสผ่าน" hint="อย่างน้อย 12 ตัวอักษร" required
+            ><TextInput
               id="admin-password"
               type="password"
               required
@@ -229,10 +229,10 @@
               maxlength={128}
               autocomplete="new-password"
               bind:value={data.admin.password}
-            /></MonoFormField
+            /></FormControl
           >
-          <MonoFormField id="admin-confirm" label="ยืนยันรหัสผ่าน" required
-            ><MonoInput
+          <FormControl id="admin-confirm" label="ยืนยันรหัสผ่าน" required
+            ><TextInput
               id="admin-confirm"
               type="password"
               required
@@ -240,7 +240,7 @@
               maxlength={128}
               autocomplete="new-password"
               bind:value={confirmation}
-            /></MonoFormField
+            /></FormControl
           >
         {:else}
           <dl>
@@ -258,15 +258,15 @@
         {/if}
       </fieldset>
       <div class="row between">
-        <MonoButton
-          variant="secondary"
+        <Button
+          variant="default"
           disabled={step === 0 || saving}
           onclick={() => {
             step--
             error = ''
-          }}>ย้อนกลับ</MonoButton
-        ><MonoButton type="submit" loading={saving}
-          >{step === 5 ? 'สร้างโรงเรียน' : step === 0 ? 'เริ่มตั้งค่า' : 'ถัดไป'}</MonoButton
+          }}>ย้อนกลับ</Button
+        ><Button type="submit" loading={saving}
+          >{step === 5 ? 'สร้างโรงเรียน' : step === 0 ? 'เริ่มตั้งค่า' : 'ถัดไป'}</Button
         >
       </div>
     </form>

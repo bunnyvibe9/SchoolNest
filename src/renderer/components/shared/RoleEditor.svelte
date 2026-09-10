@@ -2,9 +2,9 @@
   import { onMount } from 'svelte'
   import { permissionCatalog, type PermissionCode, type Scope } from '../../../shared/permissions'
   import type { RoleDetails } from '../../../shared/schemas/user'
-  import MonoInput from '../mono/MonoInput.svelte'
-  import MonoFormField from '../mono/MonoFormField.svelte'
-  import MonoButton from '../mono/MonoButton.svelte'
+  import TextInput from '../ui/TextInput.svelte'
+  import FormControl from '../ui/FormControl.svelte'
+  import Button from '../ui/Button.svelte'
   import { unwrap, message } from '../../utils/result'
   import { dirty } from '../../stores/navigation'
   let { existing, onsaved }: { existing: RoleDetails | null; onsaved: () => Promise<void> } =
@@ -50,22 +50,22 @@
 <form class="stack" onsubmit={save} oninput={() => dirty.set(true)}>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="field-grid">
-    <MonoFormField id="role-code" label="รหัสบทบาท" required
-      ><MonoInput
+    <FormControl id="role-code" label="รหัสบทบาท" required
+      ><TextInput
         id="role-code"
         required
         disabled={!!existing || pending}
         pattern={'[a-z][a-z0-9_]{2,39}'}
         bind:value={code}
-      /></MonoFormField
-    ><MonoFormField id="role-name" label="ชื่อบทบาท" required
-      ><MonoInput
+      /></FormControl
+    ><FormControl id="role-name" label="ชื่อบทบาท" required
+      ><TextInput
         id="role-name"
         required
         maxlength={100}
         disabled={pending}
         bind:value={name}
-      /></MonoFormField
+      /></FormControl
     >
   </div>
   <fieldset disabled={pending}>
@@ -94,7 +94,7 @@
         </div>{/each}
     </div>
   </fieldset>
-  <MonoButton type="submit" loading={pending}>บันทึกบทบาท</MonoButton>
+  <Button type="submit" loading={pending}>บันทึกบทบาท</Button>
 </form>
 
 <style>
@@ -128,6 +128,6 @@
     font-size: 11px;
   }
   input {
-    accent-color: var(--fg);
+    accent-color: var(--accent-emphasis);
   }
 </style>

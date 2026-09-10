@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import MonoInput from '../components/mono/MonoInput.svelte'
-  import MonoTextarea from '../components/mono/MonoTextarea.svelte'
-  import MonoFormField from '../components/mono/MonoFormField.svelte'
-  import MonoButton from '../components/mono/MonoButton.svelte'
-  import MonoToast from '../components/mono/MonoToast.svelte'
+  import TextInput from '../components/ui/TextInput.svelte'
+  import Textarea from '../components/ui/Textarea.svelte'
+  import FormControl from '../components/ui/FormControl.svelte'
+  import Button from '../components/ui/Button.svelte'
+  import Toast from '../components/ui/Toast.svelte'
   import { schoolUpdateSchema, type SchoolUpdateInput } from '../../shared/schemas/school'
   import { unwrap, message } from '../utils/result'
   import { dirty } from '../stores/navigation'
@@ -56,58 +56,42 @@
 
 <div class="page-header">
   <div>
-    <p class="mono muted">SCHOOL SETTINGS</p>
     <h1>ข้อมูลโรงเรียน</h1>
+    <p class="muted">จัดการชื่อโรงเรียนและข้อมูลติดต่อ</p>
   </div>
 </div>
 {#if error}<div class="stack">
     <p class="error" role="alert">{error}</p>
-    {#if !input}<MonoButton onclick={load}>ลองอีกครั้ง</MonoButton>{/if}
+    {#if !input}<Button onclick={load}>ลองอีกครั้ง</Button>{/if}
   </div>{/if}
 {#if input}<form class="stack school-form" onsubmit={save} oninput={() => dirty.set(true)}>
     <fieldset disabled={!canEdit || pending} class="stack">
       <div class="field-grid">
-        <MonoFormField id="code" label="รหัสโรงเรียน" required
-          ><MonoInput id="code" required maxlength={30} bind:value={input.code} /></MonoFormField
-        ><MonoFormField id="nameTh" label="ชื่อโรงเรียน (ไทย)" required
-          ><MonoInput
-            id="nameTh"
-            required
-            maxlength={200}
-            bind:value={input.nameTh}
-          /></MonoFormField
+        <FormControl id="code" label="รหัสโรงเรียน" required
+          ><TextInput id="code" required maxlength={30} bind:value={input.code} /></FormControl
+        ><FormControl id="nameTh" label="ชื่อโรงเรียน (ไทย)" required
+          ><TextInput id="nameTh" required maxlength={200} bind:value={input.nameTh} /></FormControl
         >
       </div>
-      <MonoFormField id="nameEn" label="ชื่อโรงเรียน (อังกฤษ)"
-        ><MonoInput id="nameEn" maxlength={200} bind:value={input.nameEn} /></MonoFormField
-      ><MonoFormField id="address" label="ที่อยู่"
-        ><MonoTextarea
-          id="address"
-          maxlength={1000}
-          rows={3}
-          bind:value={input.address}
-        /></MonoFormField
+      <FormControl id="nameEn" label="ชื่อโรงเรียน (อังกฤษ)"
+        ><TextInput id="nameEn" maxlength={200} bind:value={input.nameEn} /></FormControl
+      ><FormControl id="address" label="ที่อยู่"
+        ><Textarea id="address" maxlength={1000} rows={3} bind:value={input.address} /></FormControl
       >
       <div class="field-grid">
-        <MonoFormField id="phone" label="โทรศัพท์"
-          ><MonoInput
-            id="phone"
-            type="tel"
-            maxlength={30}
-            bind:value={input.phone}
-          /></MonoFormField
-        ><MonoFormField id="email" label="อีเมล"
-          ><MonoInput id="email" type="email" bind:value={input.email} /></MonoFormField
+        <FormControl id="phone" label="โทรศัพท์"
+          ><TextInput id="phone" type="tel" maxlength={30} bind:value={input.phone} /></FormControl
+        ><FormControl id="email" label="อีเมล"
+          ><TextInput id="email" type="email" bind:value={input.email} /></FormControl
         >
       </div>
     </fieldset>
     {#if canEdit}<div class="row">
-        <MonoButton type="submit" loading={pending} disabled={!$dirty}
-          >บันทึกข้อมูลโรงเรียน</MonoButton
+        <Button type="submit" loading={pending} disabled={!$dirty}>บันทึกข้อมูลโรงเรียน</Button
         ><span class="muted">{$dirty ? 'มีการแก้ไขที่ยังไม่บันทึก' : 'ข้อมูลเป็นปัจจุบัน'}</span>
       </div>{/if}
   </form>{:else if !error}<p role="status">กำลังโหลดข้อมูลโรงเรียน…</p>{/if}
-<MonoToast message={toast} onclose={() => (toast = '')} />
+<Toast message={toast} onclose={() => (toast = '')} />
 
 <style>
   .school-form {

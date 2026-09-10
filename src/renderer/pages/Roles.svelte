@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
   import type { RoleDetails } from '../../shared/schemas/user'
-  import MonoButton from '../components/mono/MonoButton.svelte'
-  import MonoTable from '../components/mono/MonoTable.svelte'
-  import MonoModal from '../components/mono/MonoModal.svelte'
-  import MonoToast from '../components/mono/MonoToast.svelte'
+  import Button from '../components/ui/Button.svelte'
+  import DataTable from '../components/ui/DataTable.svelte'
+  import Dialog from '../components/ui/Dialog.svelte'
+  import Toast from '../components/ui/Toast.svelte'
   import RoleEditor from '../components/shared/RoleEditor.svelte'
   import { allowLeave, dirty } from '../stores/navigation'
   import { unwrap, message } from '../utils/result'
@@ -40,19 +40,19 @@
 
 <div class="page-header">
   <div>
-    <p class="mono muted">ROLES / PERMISSIONS</p>
     <h1>บทบาทและสิทธิ์</h1>
+    <p class="muted">กำหนดบทบาทและขอบเขตการเข้าถึงข้อมูล</p>
   </div>
-  <MonoButton
+  <Button
     onclick={() => {
       selected = null
       open = true
-    }}>เพิ่มบทบาท</MonoButton
+    }}>เพิ่มบทบาท</Button
   >
 </div>
 <div class="stack">
   {#if error}<p class="error" role="alert">{error}</p>
-    <MonoButton onclick={load}>ลองอีกครั้ง</MonoButton>{/if}<MonoTable
+    <Button onclick={load}>ลองอีกครั้ง</Button>{/if}<DataTable
     caption="บทบาทและสิทธิ์"
     columns={['รหัส', 'ชื่อบทบาท', 'จำนวนสิทธิ์', 'จัดการ']}
     rows={roles}
@@ -61,16 +61,16 @@
         >{role.grants.length}</td
       ><td
         >{#if role.code === 'super_admin'}<span class="muted">สิทธิ์ระบบ · แก้ไขไม่ได้</span
-          >{:else}<MonoButton
-            variant="ghost"
+          >{:else}<Button
+            variant="invisible"
             onclick={() => {
               selected = role
               open = true
-            }}>แก้ไขสิทธิ์</MonoButton
+            }}>แก้ไขสิทธิ์</Button
           >{/if}</td
-      >{/snippet}</MonoTable
+      >{/snippet}</DataTable
   >
 </div>
-<MonoModal bind:open title={selected ? 'แก้ไขบทบาท' : 'เพิ่มบทบาท'} beforeClose={allowLeave}
-  >{#if open}<RoleEditor existing={selected} onsaved={saved} />{/if}</MonoModal
-><MonoToast message={toast} onclose={() => (toast = '')} />
+<Dialog bind:open title={selected ? 'แก้ไขบทบาท' : 'เพิ่มบทบาท'} beforeClose={allowLeave}
+  >{#if open}<RoleEditor existing={selected} onsaved={saved} />{/if}</Dialog
+><Toast message={toast} onclose={() => (toast = '')} />

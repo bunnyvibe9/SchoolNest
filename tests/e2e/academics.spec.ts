@@ -92,6 +92,36 @@ test('creates teacher, level, classroom, subject and course through real desktop
       .selectOption({ label: 'ภาคเรียนที่ 1 2569' })
     await expect(page.getByRole('cell', { name: 'MATH-2569-P1', exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/academic-courses.png' })
+    for (const theme of ['light', 'dark']) {
+      await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption(theme)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      for (const [width, height] of [
+        [1280, 720],
+        [1440, 900],
+        [1920, 1080],
+      ]) {
+        await app.evaluate(
+          ({ BrowserWindow }, size) =>
+            BrowserWindow.getAllWindows()[0]!.setSize(size[0]!, size[1]!),
+          [width!, height!],
+        )
+        await expect(page.getByRole('button', { name: 'เมนูผู้ใช้' })).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        )
+        await page.screenshot({ path: `test-results/primer-${theme}-${width}.png` })
+      }
+    }
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByRole('cell', { name: 'คณิตศาสตร์', exact: true })).toBeVisible()
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('system')
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(
+      await page.evaluate(() =>
+        matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      ),
+    )
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
     await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
     await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
     dialog = page.getByRole('dialog')
@@ -103,7 +133,19 @@ test('creates teacher, level, classroom, subject and course through real desktop
     await dialog.getByRole('checkbox', { name: 'teacher teacher', exact: true }).check()
     await dialog.getByRole('button', { name: 'บันทึกผู้ใช้', exact: true }).click()
     await expect(page.getByRole('cell', { name: 'teacher.ui', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click()
+    const actions = page.getByRole('button', { name: 'การดำเนินการสำหรับ teacher.ui' })
+    await actions.press('Enter')
+    await expect(page.getByRole('menuitem', { name: 'แก้ไข', exact: true })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: 'เปลี่ยนรหัสผ่าน' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(actions).toBeFocused()
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'แก้ไข', exact: true }).click()
+    await expect(page.getByRole('dialog').getByLabel('ชื่อผู้ใช้')).toHaveValue('teacher.ui')
+    await page.getByRole('dialog').getByRole('button', { name: 'ปิด', exact: true }).click()
+    await page.getByRole('button', { name: 'เมนูผู้ใช้', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'ออกจากระบบ', exact: true }).click()
     await page.getByLabel('ชื่อผู้ใช้').fill('teacher.ui')
     await page.getByLabel('รหัสผ่าน', { exact: false }).fill('teacher UI secure password')
     await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()

@@ -1,17 +1,19 @@
 <script lang="ts">
-  import MonoModal from './MonoModal.svelte'
-  import MonoButton from './MonoButton.svelte'
+  import Dialog from './Dialog.svelte'
+  import Button from './Button.svelte'
   let {
     open = $bindable(false),
     title,
     description,
     confirmLabel = 'ยืนยัน',
+    danger = false,
     onconfirm,
   }: {
     open?: boolean
     title: string
     description: string
     confirmLabel?: string
+    danger?: boolean
     onconfirm: () => void | Promise<void>
   } = $props()
   let pending = $state(false)
@@ -30,16 +32,15 @@
   }
 </script>
 
-<MonoModal bind:open {title}
+<Dialog bind:open {title} beforeClose={() => !pending}
   ><div class="stack">
     <p>{description}</p>
     {#if error}<p role="alert">{error}</p>{/if}
-    <div class="row">
-      <MonoButton loading={pending} onclick={confirm}>{confirmLabel}</MonoButton><MonoButton
-        variant="secondary"
-        disabled={pending}
-        onclick={() => (open = false)}>ยกเลิก</MonoButton
+    <div class="dialog-actions">
+      <Button variant="default" disabled={pending} onclick={() => (open = false)}>ยกเลิก</Button>
+      <Button variant={danger ? 'danger' : 'primary'} loading={pending} onclick={confirm}
+        >{confirmLabel}</Button
       >
     </div>
-  </div></MonoModal
+  </div></Dialog
 >

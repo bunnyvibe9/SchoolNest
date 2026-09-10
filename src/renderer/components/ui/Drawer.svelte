@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import MonoModal from './MonoModal.svelte'
+  import Dialog from './Dialog.svelte'
   let {
     open = $bindable(false),
     title,
@@ -8,4 +8,4 @@
   }: { open?: boolean; title: string; children: Snippet } = $props()
 </script>
 
-<MonoModal bind:open {title} drawer>{@render children()}</MonoModal>
+<Dialog bind:open {title} drawer>{@render children()}</Dialog>

@@ -32,6 +32,8 @@
 <style>
   .table-scroll {
     overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-default);
     max-height: 65vh;
   }
   table {
@@ -47,11 +49,11 @@
     background: var(--secondary);
     font-size: 13px;
     font-weight: 500;
-    border-bottom: 1px solid var(--fg);
-    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
   }
-  :global(td) {
-    padding: 14px 16px;
+  table :global(td) {
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border);
   }
   tbody tr:hover {

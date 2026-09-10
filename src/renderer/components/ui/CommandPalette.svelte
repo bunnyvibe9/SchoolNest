@@ -1,6 +1,6 @@
 <script lang="ts">
-  import MonoModal from './MonoModal.svelte'
-  import MonoSearchInput from './MonoSearchInput.svelte'
+  import Dialog from './Dialog.svelte'
+  import SearchInput from './SearchInput.svelte'
   let {
     open = $bindable(false),
     commands,
@@ -14,9 +14,9 @@
   })
 </script>
 
-<MonoModal bind:open title="ไปที่"
+<Dialog bind:open title="ไปที่"
   ><div class="stack">
-    <MonoSearchInput bind:value={search} label="ค้นหาคำสั่ง" />
+    <SearchInput bind:value={search} label="ค้นหาคำสั่ง" />
     <nav aria-label="คำสั่ง">
       {#each filtered as command (command.label)}<button
           type="button"
@@ -26,7 +26,7 @@
           }}>{command.label}</button
         >{:else}<p class="muted">ไม่พบคำสั่ง</p>{/each}
     </nav>
-  </div></MonoModal
+  </div></Dialog
 >
 
 <style>
@@ -36,7 +36,8 @@
   }
   button {
     text-align: left;
-    padding: 12px;
+    padding: 6px 10px;
+    border-radius: var(--radius-default);
     border: 0;
     background: var(--bg);
     color: var(--fg);

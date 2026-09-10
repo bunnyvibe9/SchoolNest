@@ -26,7 +26,7 @@ Electron/Svelte/TypeScript/Vite/Tailwind, Drizzle/better-sqlite3, Zod, Yarn only
 
 ## Brand Commitments
 
-Minimal monochrome inspired by layogtima/mono, without copying its source. Square borders, strong readable Thai typography, generous whitespace, grid/table-led workflows, restrained monospace accents. No gradients or unnecessary decoration.
+GitHub / Primer-inspired original Svelte + Tailwind interface, without copying GitHub source. Compact neutral chrome, subtle borders, small radii, readable Thai system typography, keyboard-oriented dense tables, underline tabs and semantic status labels. Light/dark themes use centralized semantic tokens. No gradients, glass, heavy shadows or oversized SaaS cards. See DESIGN.md for the visual specification; architecture and functional requirements are unchanged.
 
 ## Evidence on Hand
 

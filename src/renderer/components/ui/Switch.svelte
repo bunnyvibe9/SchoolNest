@@ -15,6 +15,7 @@
     height: 22px;
     border: 1px solid var(--muted);
     padding: 3px;
+    border-radius: 12px;
     background: var(--bg);
   }
   input::before {
@@ -22,10 +23,11 @@
     display: block;
     width: 14px;
     height: 14px;
+    border-radius: 50%;
     background: var(--muted);
   }
   input:checked::before {
     margin-left: 14px;
-    background: var(--fg);
+    background: var(--accent-emphasis);
   }
 </style>

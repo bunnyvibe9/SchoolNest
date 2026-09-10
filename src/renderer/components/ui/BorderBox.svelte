@@ -10,7 +10,8 @@
 <style>
   .card {
     border: 1px solid var(--border);
-    padding: 24px;
+    padding: 16px;
+    border-radius: var(--radius-default);
   }
   h3 {
     margin-bottom: 16px;

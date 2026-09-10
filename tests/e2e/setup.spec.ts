@@ -53,7 +53,7 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     await page.getByLabel('ชื่อผู้ใช้').fill('admin')
     await page.getByLabel('รหัสผ่าน', { exact: false }).fill('desktop secure password')
     await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
-    await expect(page.getByRole('button', { name: 'ออกจากระบบ' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'เมนูผู้ใช้' })).toBeVisible()
     await page.getByLabel('ชื่อโรงเรียน (ไทย)').fill('โรงเรียนทดสอบที่แก้ไขแล้ว')
     await page.getByRole('button', { name: 'บันทึกข้อมูลโรงเรียน' }).click()
     await expect(page.getByText('บันทึกข้อมูลโรงเรียนแล้ว', { exact: true })).toBeVisible()
@@ -90,7 +90,8 @@ test('sandboxed desktop setup, login and persistent school', async () => {
       await page.screenshot({ path: `test-results/workspace-${width}.png` })
     }
     expect(rendererErrors).toEqual([])
-    await page.getByRole('button', { name: 'ออกจากระบบ' }).click()
+    await page.getByRole('button', { name: 'เมนูผู้ใช้' }).click()
+    await page.getByRole('menuitem', { name: 'ออกจากระบบ' }).click()
     await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible()
   } finally {
     await app.close()

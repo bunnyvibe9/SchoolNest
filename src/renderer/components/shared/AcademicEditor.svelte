@@ -7,8 +7,8 @@
     type AcademicData,
   } from '../../../shared/schemas/academic'
   import { academicFields, academicDefaults } from '../../pages/academic-fields'
-  import MonoButton from '../mono/MonoButton.svelte'
-  import MonoFormField from '../mono/MonoFormField.svelte'
+  import Button from '../ui/Button.svelte'
+  import FormControl from '../ui/FormControl.svelte'
   import AcademicPicker from './AcademicPicker.svelte'
   import CourseTeachers from './CourseTeachers.svelte'
   import { dirty } from '../../stores/navigation'
@@ -96,7 +96,7 @@
                   checked={!!draft[field.key]}
                   onchange={(event) => change(field.key, event.currentTarget.checked)}
                 />{field.label}</label
-              >{:else}<MonoFormField
+              >{:else}<FormControl
                 id={`academic-${field.key}`}
                 label={field.label}
                 required={field.required}
@@ -158,7 +158,7 @@
                             ? null
                             : event.currentTarget.value,
                       )}
-                  />{/if}</MonoFormField
+                  />{/if}</FormControl
               >{/if}
           </div>{/each}
       </div>
@@ -183,7 +183,7 @@
           >{/each}{#if fieldErrors.teachingRoles}<p role="alert">
             {fieldErrors.teachingRoles}
           </p>{/if}
-      </fieldset>{:else if kind === 'course'}<MonoFormField
+      </fieldset>{:else if kind === 'course'}<FormControl
         id="grading-scheme"
         label="เกณฑ์การตัดเกรด"
         required
@@ -197,14 +197,14 @@
           ><option value="">— เลือกเกณฑ์ —</option>{#each schemes as scheme (scheme.id)}<option
               value={scheme.id}>{scheme.name}</option
             >{/each}</select
-        ></MonoFormField
+        ></FormControl
       ><CourseTeachers
         value={teachers}
         disabled={saving}
         onchange={(rows) => change('teachers', rows)}
-      />{#if fieldErrors.teachers}<p role="alert">{fieldErrors.teachers}</p>{/if}{/if}<MonoButton
+      />{#if fieldErrors.teachers}<p role="alert">{fieldErrors.teachers}</p>{/if}{/if}<Button
       type="submit"
-      loading={saving}>บันทึก</MonoButton
+      loading={saving}>บันทึก</Button
     >{/if}
 </form>
 
@@ -226,7 +226,7 @@
     grid-column: 1 / -1;
   }
   input[type='checkbox'] {
-    accent-color: var(--fg);
+    accent-color: var(--accent-emphasis);
     width: 18px;
     height: 18px;
   }

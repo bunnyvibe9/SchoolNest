@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack, onDestroy } from 'svelte'
   import type { AcademicKind, AcademicReference } from '../../../shared/schemas/academic'
-  import MonoButton from '../mono/MonoButton.svelte'
+  import Button from '../ui/Button.svelte'
   import { message, unwrap } from '../../utils/result'
   let {
     kind,
@@ -95,23 +95,23 @@
 </script>
 
 <div class="picker">
-  <div class="row">
-    <input
-      class="control"
-      aria-label={`ค้นหา ${label}`}
-      placeholder="พิมพ์ชื่อหรือรหัส"
-      bind:value={search}
-      {disabled}
-      onkeydown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          void load()
-        }
-      }}
-    /><MonoButton variant="secondary" disabled={disabled || loading} onclick={() => load()}
-      >ค้นหา</MonoButton
-    >
-  </div>
+  {#if total > 25 || search}<div class="row">
+      <input
+        class="control"
+        aria-label={`ค้นหา ${label}`}
+        placeholder="พิมพ์ชื่อหรือรหัส"
+        bind:value={search}
+        {disabled}
+        onkeydown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            void load()
+          }
+        }}
+      /><Button variant="default" disabled={disabled || loading} onclick={() => load()}
+        >ค้นหา</Button
+      >
+    </div>{/if}
   <select
     class="control"
     {id}
@@ -133,14 +133,14 @@
   >{#if loading}<span class="muted" role="status">กำลังค้นหา…</span>{/if}{#if error}<span
       role="alert">{error}</span
     >{/if}{#if total > 25}<div class="row">
-      <MonoButton
-        variant="ghost"
+      <Button
+        variant="invisible"
         disabled={disabled || loading || page === 1}
-        onclick={() => load(page - 1)}>ก่อนหน้า</MonoButton
-      ><span class="muted">{page} / {Math.ceil(total / 25)}</span><MonoButton
-        variant="ghost"
+        onclick={() => load(page - 1)}>ก่อนหน้า</Button
+      ><span class="muted">{page} / {Math.ceil(total / 25)}</span><Button
+        variant="invisible"
         disabled={disabled || loading || page * 25 >= total}
-        onclick={() => load(page + 1)}>ถัดไป</MonoButton
+        onclick={() => load(page + 1)}>ถัดไป</Button
       >
     </div>{/if}
 </div>

@@ -38,10 +38,10 @@
   div {
     display: flex;
     border-bottom: 1px solid var(--border);
-    gap: 24px;
+    gap: 16px;
   }
   button {
-    padding: 12px 0;
+    padding: 8px 4px;
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -49,6 +49,7 @@
   }
   button[aria-selected='true'] {
     color: var(--fg);
-    border-color: var(--fg);
+    border-color: var(--accent-emphasis);
+    font-weight: 600;
   }
 </style>

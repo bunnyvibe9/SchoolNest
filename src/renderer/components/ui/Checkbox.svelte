@@ -13,6 +13,6 @@
   input {
     width: 18px;
     height: 18px;
-    accent-color: var(--fg);
+    accent-color: var(--accent-emphasis);
   }
 </style>

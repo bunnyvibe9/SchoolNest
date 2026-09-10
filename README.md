@@ -1,8 +1,8 @@
 # School Manager
 
-Local-first school administration desktop app. Thai-first MONO interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
+Local-first school administration desktop app. Thai-first GitHub / Primer-inspired interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
 
-> Work in progress, not a production release. Implemented: secured desktop foundation, 24 MONO components, migrated database, atomic first-run school setup, login/logout, school editing, paginated user management, password reset, role editing, academic calendars, staff/teacher profiles, classrooms, subjects, assigned courses and scoped Main-process permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
+> Work in progress, not a production release. Implemented: secured desktop foundation, reusable generic UI components, migrated database, atomic first-run school setup, login/logout, school editing, paginated user management, password reset, role editing, academic calendars, staff/teacher profiles, classrooms, subjects, assigned courses and scoped Main-process permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
 
 ## Requirements
 
@@ -56,7 +56,7 @@ Edit Drizzle schema, generate and review SQL, then commit both SQL and metadata.
 ```text
 src/main/       Electron lifecycle, protocol, database, repositories, services, IPC
 src/preload/    Fixed-channel contextBridge API, no generic invoke
-src/renderer/  Svelte pages and reusable MONO controls; no Node imports
+src/renderer/  Svelte pages and reusable UI controls; no Node imports
 src/shared/    Zod input schemas, permission catalog and serializable DTOs
 scripts/       Development migrations, seed and native build tools
 tests/         Temporary-SQLite integration tests and Electron E2E
@@ -64,7 +64,7 @@ tests/         Temporary-SQLite integration tests and Electron E2E
 
 IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions and resource scope. Administrative operations require school scope; assigned/own grants cannot silently become school-wide access. Account DTOs expose no password hashes. The last active super-admin and the immutable root role are protected, and administrators cannot grant or reset accounts above their own permissions. Teacher accounts require a matching active employee profile. Assigned academic reads are filtered by teaching relationships, including direct IDs and reference pickers; picker responses omit HR contact data. Student/guardian profiles are still pending, so their account-role assignments remain blocked. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt. Account credentials, request payloads and personal data are excluded from technical logs.
 
-Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [MONO](https://github.com/layogtima/mono) is visual inspiration only, not copied code.
+Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [Primer](https://primer.style/) is visual inspiration only, not copied GitHub code. Shared controls live in `src/renderer/components/ui` without a brand prefix.
 
 ## Backup and recovery
 
@@ -74,4 +74,4 @@ The database and snapshots are **not encrypted**. Protect the OS account and bac
 
 ## Design
 
-See [PRODUCT.md](PRODUCT.md) for product decisions and [DESIGN.md](DESIGN.md) for visual tokens. Desktop minimum is 1280×720; keyboard focus, native controls, Thai-readable sans type, square borders and grayscale are intentional.
+See [PRODUCT.md](PRODUCT.md) for product decisions and [DESIGN.md](DESIGN.md) for visual tokens. Desktop minimum is 1280×720; keyboard focus, native controls, Thai-readable sans type, small radii, subtle borders, compact spacing and semantic status colors are intentional. The appearance selector supports light, dark and system themes; only this visual preference is stored in renderer localStorage.

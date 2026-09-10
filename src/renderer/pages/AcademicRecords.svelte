@@ -2,13 +2,13 @@
   import { onMount, onDestroy } from 'svelte'
   import type { AcademicKind, AcademicItem } from '../../shared/schemas/academic'
   import { academicTitles, academicLabel, academicCode, academicNote } from './academic-fields'
-  import MonoButton from '../components/mono/MonoButton.svelte'
-  import MonoTable from '../components/mono/MonoTable.svelte'
-  import MonoPagination from '../components/mono/MonoPagination.svelte'
-  import MonoModal from '../components/mono/MonoModal.svelte'
-  import MonoToast from '../components/mono/MonoToast.svelte'
-  import MonoBadge from '../components/mono/MonoBadge.svelte'
-  import MonoSearchInput from '../components/mono/MonoSearchInput.svelte'
+  import Button from '../components/ui/Button.svelte'
+  import DataTable from '../components/ui/DataTable.svelte'
+  import Pagination from '../components/ui/Pagination.svelte'
+  import Dialog from '../components/ui/Dialog.svelte'
+  import Toast from '../components/ui/Toast.svelte'
+  import Badge from '../components/ui/Badge.svelte'
+  import SearchInput from '../components/ui/SearchInput.svelte'
   import AcademicEditor from '../components/shared/AcademicEditor.svelte'
   import AcademicPicker from '../components/shared/AcademicPicker.svelte'
   import { unwrap, message } from '../utils/result'
@@ -89,14 +89,14 @@
 
 <div class="page-header">
   <div>
-    <p class="mono muted">ACADEMICS / {academicKind.toUpperCase()}</p>
-    <h1>{title} <span class="mono muted">{total}</span></h1>
+    <h1>{title} <span class="muted">{total}</span></h1>
+    <p class="muted">ค้นหาและจัดการข้อมูล{title}ของโรงเรียน</p>
   </div>
-  {#if canEdit}<MonoButton
+  {#if canEdit}<Button
       onclick={() => {
         selected = null
         open = true
-      }}>เพิ่ม{title}</MonoButton
+      }}>เพิ่ม{title}</Button
     >{/if}
 </div>
 <div class="stack">
@@ -124,27 +124,32 @@
       void load()
     }}
   >
-    <MonoSearchInput bind:value={search} placeholder="ค้นหาชื่อหรือรหัส…" /><select
+    <SearchInput bind:value={search} placeholder="ค้นหาชื่อหรือรหัส…" /><select
       class="control status-filter"
       aria-label="สถานะรายการ"
       bind:value={active}
       ><option value="all">ทุกสถานะ</option><option value="true">เปิดใช้งาน</option><option
         value="false">ปิดใช้งาน</option
       ></select
-    ><MonoButton type="submit" variant="secondary" disabled={loading}>ค้นหา</MonoButton>
+    ><Button type="submit" variant="default" disabled={loading}>ค้นหา</Button>
   </form>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}<MonoTable
+  {#if error}<p class="error" role="alert">{error}</p>{/if}<DataTable
     caption={title}
     columns={['รหัส', 'ชื่อ', 'รายละเอียด', 'สถานะ', 'จัดการ']}
     {rows}
     {loading}
     >{#snippet row(item)}<td class="mono">{academicCode(item)}</td><td>{academicLabel(item)}</td><td
         class="muted">{academicNote(item)}</td
-      ><td><MonoBadge label={item.data.active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'} /></td><td
-        >{#if canEdit}<MonoButton variant="ghost" onclick={() => edit(item.id)}>แก้ไข</MonoButton
+      ><td
+        ><Badge
+          tone={item.data.active ? 'success' : 'neutral'}
+          label={item.data.active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
+        /></td
+      ><td
+        >{#if canEdit}<Button variant="invisible" onclick={() => edit(item.id)}>แก้ไข</Button
           >{:else}<span class="muted">อ่านอย่างเดียว</span>{/if}</td
-      >{/snippet}</MonoTable
-  ><MonoPagination
+      >{/snippet}</DataTable
+  ><Pagination
     {page}
     pageSize={25}
     {total}
@@ -153,7 +158,7 @@
     }}
   />
 </div>
-<MonoModal
+<Dialog
   bind:open
   title={`${selected ? 'แก้ไข' : 'เพิ่ม'}${title}`}
   beforeClose={() => !saving && allowLeave()}
@@ -163,8 +168,8 @@
       {teachersOnly}
       bind:saving
       onsaved={saved}
-    />{/if}</MonoModal
-><MonoToast message={toast} onclose={() => (toast = '')} />
+    />{/if}</Dialog
+><Toast message={toast} onclose={() => (toast = '')} />
 
 <style>
   .parent-filter {

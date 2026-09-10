@@ -1,14 +1,18 @@
-<!-- MONO desktop: school identity and academic context remain fixed while the permission-scoped workspace scrolls independently. -->
+<!-- Primer-inspired desktop: compact neutral chrome, dense bordered records, semantic status colors. Business behavior is unchanged. -->
 <script lang="ts">
+  import Avatar from './components/ui/Avatar.svelte'
+  import ThemeSelect from './components/ui/ThemeSelect.svelte'
+  import Icon from './components/ui/Icon.svelte'
+  import ActionMenu from './components/ui/ActionMenu.svelte'
   import { onMount } from 'svelte'
   import type { SessionUser, SystemStatus } from '../shared/types/api'
   import Setup from './pages/Setup.svelte'
   import Login from './pages/Login.svelte'
-  import MonoButton from './components/mono/MonoButton.svelte'
-  import MonoTopbar from './components/mono/MonoTopbar.svelte'
-  import MonoSidebar from './components/mono/MonoSidebar.svelte'
-  import MonoCommandPalette from './components/mono/MonoCommandPalette.svelte'
-  import MonoEmptyState from './components/mono/MonoEmptyState.svelte'
+  import Button from './components/ui/Button.svelte'
+  import TopBar from './components/ui/TopBar.svelte'
+  import SideNav from './components/ui/SideNav.svelte'
+  import CommandPalette from './components/ui/CommandPalette.svelte'
+  import EmptyState from './components/ui/EmptyState.svelte'
   import { message, unwrap } from './utils/result'
   import { allowLeave, warnBeforeUnload } from './stores/navigation'
   import { routes } from './routes'
@@ -85,6 +89,7 @@
   onclick={linkClicked}
   onbeforeunload={warnBeforeUnload}
 />
+{#if !user}<div class="appearance"><ThemeSelect /></div>{/if}
 {#if loading}<main class="auth-content" aria-busy="true">
     <p role="status">กำลังเปิดฐานข้อมูลโรงเรียน…</p>
   </main>
@@ -92,7 +97,7 @@
     <div class="stack">
       <h1>เปิดระบบไม่สำเร็จ</h1>
       <p class="error" role="alert">{error}</p>
-      <MonoButton onclick={initialize}>ลองอีกครั้ง</MonoButton>
+      <Button onclick={initialize}>ลองอีกครั้ง</Button>
     </div>
   </main>
 {:else if !status.initialized}<Setup oncomplete={initialize} />
@@ -108,15 +113,25 @@
     }}
   />
 {:else}<div class="app-layout">
-    <MonoTopbar
+    <TopBar
       schoolName={status.schoolName ?? ''}
       context={`${status.academicYear ?? '—'} / ${status.semester ?? '—'}`}
-      ><span class="mono">{user.username}</span><MonoButton
-        variant="ghost"
+      ><ThemeSelect /><Button
+        variant="invisible"
         onclick={() => (palette = true)}
-        aria-label="ค้นหาคำสั่ง">⌕</MonoButton
-      ><MonoButton variant="ghost" onclick={logout}>ออกจากระบบ</MonoButton></MonoTopbar
-    ><MonoSidebar
+        aria-label="ค้นหาคำสั่ง"><Icon name="search" /> ค้นหา</Button
+      ><Avatar name={user.username} /><span>{user.username}</span><ActionMenu
+        label="เมนูผู้ใช้"
+        actions={[
+          {
+            label: 'ออกจากระบบ',
+            run: () => {
+              void logout()
+            },
+          },
+        ]}
+      /></TopBar
+    ><SideNav
       current={path}
       items={available.map((item) => ({ href: item.path, label: item.label }))}
     />
@@ -135,13 +150,13 @@
               onSessionChange={refreshSession}
             />{/key}{:catch}<p class="error" role="alert">
             เปิดหน้าไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่
-          </p>{/await}{:else}<MonoEmptyState
+          </p>{/await}{:else}<EmptyState
           title="ไม่มีสิทธิ์เข้าถึงหน้านี้"
           description="เลือกเมนูที่คุณมีสิทธิ์ หรือขอให้ผู้ดูแลระบบกำหนดสิทธิ์เพิ่มเติม"
         />{/if}
     </main>
   </div>
-  <MonoCommandPalette
+  <CommandPalette
     bind:open={palette}
     commands={[
       ...available.map((item) => ({ label: item.label, run: () => navigate(item.path) })),
@@ -153,3 +168,12 @@
       },
     ]}
   />{/if}
+
+<style>
+  .appearance {
+    position: absolute;
+    right: 16px;
+    top: 12px;
+    z-index: 10;
+  }
+</style>

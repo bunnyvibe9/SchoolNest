@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import MonoIconButton from './MonoIconButton.svelte'
+  import IconButton from './IconButton.svelte'
   let {
     open = $bindable(false),
     title,
@@ -38,7 +38,7 @@
 >
   <div class="row between heading">
     <h2 {id}>{title}</h2>
-    <MonoIconButton label="ปิด" onclick={close}>×</MonoIconButton>
+    <IconButton label="ปิด" onclick={close}>×</IconButton>
   </div>
   {@render children()}
 </dialog>
@@ -46,7 +46,8 @@
 <style>
   dialog {
     border: 1px solid var(--border);
-    padding: 32px;
+    padding: 20px;
+    border-radius: var(--radius-default);
     max-width: min(640px, 90vw);
     width: 100%;
     max-height: 90vh;
@@ -55,10 +56,12 @@
     background: var(--bg);
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
+    background: var(--overlay);
   }
   .heading {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-muted);
   }
   .drawer {
     margin: 0 0 0 auto;

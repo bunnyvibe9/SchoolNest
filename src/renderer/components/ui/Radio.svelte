@@ -26,6 +26,6 @@
 
 <style>
   input {
-    accent-color: var(--fg);
+    accent-color: var(--accent-emphasis);
   }
 </style>

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { UserSummary, RoleDetails } from '../../../shared/schemas/user'
-  import MonoInput from '../mono/MonoInput.svelte'
-  import MonoFormField from '../mono/MonoFormField.svelte'
-  import MonoButton from '../mono/MonoButton.svelte'
-  import MonoCheckbox from '../mono/MonoCheckbox.svelte'
+  import TextInput from '../ui/TextInput.svelte'
+  import FormControl from '../ui/FormControl.svelte'
+  import Button from '../ui/Button.svelte'
+  import Checkbox from '../ui/Checkbox.svelte'
   import AcademicPicker from './AcademicPicker.svelte'
   import { unwrap, message } from '../../utils/result'
   import { dirty } from '../../stores/navigation'
@@ -66,26 +66,26 @@
 </script>
 
 <form class="stack" onsubmit={save} oninput={() => dirty.set(true)}>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}<MonoFormField
+  {#if error}<p class="error" role="alert">{error}</p>{/if}<FormControl
     id="user-name"
     label="ชื่อผู้ใช้"
     required
-    ><MonoInput
+    ><TextInput
       id="user-name"
       required
       disabled={!!existing || pending}
       minlength={3}
       maxlength={64}
       bind:value={username}
-    /></MonoFormField
-  ><MonoFormField id="user-email" label="อีเมล"
-    ><MonoInput id="user-email" type="email" disabled={pending} bind:value={email} /></MonoFormField
-  >{#if !existing}<MonoFormField
+    /></FormControl
+  ><FormControl id="user-email" label="อีเมล"
+    ><TextInput id="user-email" type="email" disabled={pending} bind:value={email} /></FormControl
+  >{#if !existing}<FormControl
       id="new-password"
       label="รหัสผ่านเริ่มต้น"
       required
       hint="อย่างน้อย 12 ตัวอักษร"
-      ><MonoInput
+      ><TextInput
         id="new-password"
         type="password"
         autocomplete="new-password"
@@ -94,9 +94,9 @@
         maxlength={128}
         disabled={pending}
         bind:value={password}
-      /></MonoFormField
-    >{:else}<MonoCheckbox label="เปิดใช้งานบัญชี" disabled={pending} bind:checked={active} />{/if}
-  <MonoFormField id="profile-employee" label="ประวัติบุคลากร (สำหรับบัญชีครู)"
+      /></FormControl
+    >{:else}<Checkbox label="เปิดใช้งานบัญชี" disabled={pending} bind:checked={active} />{/if}
+  <FormControl id="profile-employee" label="ประวัติบุคลากร (สำหรับบัญชีครู)"
     ><AcademicPicker
       kind="employee"
       id="profile-employee"
@@ -107,7 +107,7 @@
         employeeId = id
         dirty.set(true)
       }}
-    /></MonoFormField
+    /></FormControl
   >
   <fieldset disabled={pending}>
     <legend>บทบาท</legend>
@@ -122,7 +122,7 @@
       ระบบจะไม่อนุญาตให้มอบบทบาทเหล่านี้โดยไม่มีประวัติ
     </p>
   </fieldset>
-  <MonoButton type="submit" loading={pending}>บันทึกผู้ใช้</MonoButton>
+  <Button type="submit" loading={pending}>บันทึกผู้ใช้</Button>
 </form>
 
 <style>
@@ -141,7 +141,7 @@
     margin-bottom: 16px;
   }
   input {
-    accent-color: var(--fg);
+    accent-color: var(--accent-emphasis);
   }
   label {
     display: grid;

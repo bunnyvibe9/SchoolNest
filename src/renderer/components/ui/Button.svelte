@@ -10,7 +10,7 @@
     ...props
   }: HTMLButtonAttributes & {
     children?: Snippet
-    variant?: 'primary' | 'secondary' | 'ghost'
+    variant?: 'default' | 'primary' | 'danger' | 'invisible'
     loading?: boolean
   } = $props()
 </script>
@@ -20,7 +20,7 @@
   {type}
   disabled={disabled || loading}
   aria-busy={loading}
-  class={`btn ${variant} ${props.class ?? ''}`}
+  class={`btn btn-${variant} ${props.class ?? ''}`}
 >
   {#if loading}<span aria-hidden="true">…</span>{/if}{@render children?.()}
 </button>
