@@ -10,6 +10,8 @@ test('sandboxed desktop setup, login and persistent school', async () => {
   const app = await launch()
   try {
     const page = await app.firstWindow()
+    const rendererErrors: string[] = []
+    page.on('pageerror', (error) => rendererErrors.push(error.message))
     await expect(page.getByRole('heading', { name: 'ยินดีต้อนรับ' })).toBeVisible()
     const isolated = await page.evaluate(() => ({
       require: typeof Reflect.get(window, 'require'),
@@ -23,6 +25,14 @@ test('sandboxed desktop setup, login and persistent school', async () => {
       api: 'object',
       ipc: 'undefined',
     })
+    expect(
+      await page.evaluate(() => window.school.users.findAll({ page: 1, pageSize: 25, search: '' })),
+    ).toMatchObject({ success: false, error: { code: 'UNAUTHENTICATED' } })
+    expect(
+      await page.evaluate(() =>
+        window.school.users.findAll({ page: -1, pageSize: 10000, search: '' }),
+      ),
+    ).toMatchObject({ success: false, error: { code: 'VALIDATION_ERROR' } })
     await page.getByRole('button', { name: 'เริ่มตั้งค่า' }).click()
     await page.getByLabel('รหัสโรงเรียน').fill('E2E')
     await page.getByLabel('ชื่อโรงเรียน (ไทย)').fill('โรงเรียนทดสอบเดสก์ท็อป')
@@ -44,7 +54,42 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     await page.getByLabel('รหัสผ่าน', { exact: false }).fill('desktop secure password')
     await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
     await expect(page.getByRole('button', { name: 'ออกจากระบบ' })).toBeVisible()
+    await page.getByLabel('ชื่อโรงเรียน (ไทย)').fill('โรงเรียนทดสอบที่แก้ไขแล้ว')
+    await page.getByRole('button', { name: 'บันทึกข้อมูลโรงเรียน' }).click()
+    await expect(page.getByText('บันทึกข้อมูลโรงเรียนแล้ว', { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'เพิ่มผู้ใช้' })
+    await editor.getByLabel('ชื่อผู้ใช้').fill('cashier')
+    await editor.getByLabel('รหัสผ่านเริ่มต้น').fill('cashier secure password')
+    await editor.getByRole('checkbox', { name: 'finance finance' }).check()
+    await editor.getByRole('button', { name: 'บันทึกผู้ใช้' }).click()
+    await expect(page.getByRole('cell', { name: 'cashier', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'บทบาทและสิทธิ์', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มบทบาท', exact: true }).click()
+    const roleEditor = page.getByRole('dialog', { name: 'เพิ่มบทบาท' })
+    await roleEditor.getByLabel('รหัสบทบาท').fill('office_readonly')
+    await roleEditor.getByLabel('ชื่อบทบาท').fill('เจ้าหน้าที่อ่านอย่างเดียว')
+    await roleEditor.getByRole('checkbox', { name: 'ดูข้อมูลโรงเรียน school.read' }).check()
+    await roleEditor.getByRole('button', { name: 'บันทึกบทบาท' }).click()
+    await expect(page.getByRole('cell', { name: 'office_readonly' })).toBeVisible()
     await page.screenshot({ path: 'test-results/workspace.png' })
+    for (const [width, height] of [
+      [1280, 720],
+      [1920, 1080],
+    ] as const) {
+      await app.evaluate(
+        ({ BrowserWindow }, size) =>
+          BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height),
+        { width, height },
+      )
+      await expect(page.getByRole('heading', { name: 'บทบาทและสิทธิ์' })).toBeVisible()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true)
+      await page.screenshot({ path: `test-results/workspace-${width}.png` })
+    }
+    expect(rendererErrors).toEqual([])
     await page.getByRole('button', { name: 'ออกจากระบบ' }).click()
     await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible()
   } finally {

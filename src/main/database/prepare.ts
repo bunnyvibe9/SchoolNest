@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
-import { existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -27,12 +27,15 @@ export async function backupBeforeMigration(
     const latest = migrations.at(-1)?.folderMillis ?? 0
     if ((last?.created_at ?? 0) > latest) throw new Error('DATABASE_NEWER_THAN_APPLICATION')
     if ((last?.created_at ?? 0) === latest) return
-    mkdirSync(backupFolder, { recursive: true })
+    mkdirSync(backupFolder, { recursive: true, mode: 0o700 })
     const destination = join(backupFolder, `pre-migration-${Date.now()}-${randomUUID()}.db`)
     temporary = `${destination}.tmp`
     await source.backup(temporary)
-    const backup = new Database(temporary, { readonly: true })
+    chmodSync(temporary, 0o600)
+    const backup = new Database(temporary)
     try {
+      // Finalize the independent snapshot as one portable file, without WAL sidecars.
+      backup.pragma('journal_mode = DELETE')
       if (backup.pragma('integrity_check', { simple: true }) !== 'ok')
         throw new Error('BACKUP_INTEGRITY_ERROR')
     } finally {

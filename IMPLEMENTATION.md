@@ -8,8 +8,8 @@ One local school/database. Thai default, English planned. Windows unsigned NSIS 
 
 ## Milestones
 
-1. Foundation: Electron security, Svelte/Tailwind, 26 MONO controls, typed IPC, SQLite/Drizzle migrations, toolchain. Verified: typecheck, lint, build, 12 integration/security tests and sandboxed Electron setup/login/restart E2E pass on macOS arm64.
-2. Authentication/admin: first-run and login implemented as a vertical slice; Users/Roles screens, school settings editing, profile validation and default grading scheme remain.
+1. Foundation: Electron security, Svelte/Tailwind, 24 MONO controls, typed IPC, SQLite/Drizzle migrations, toolchain. Verified: typecheck, lint, build, 12 integration/security tests and sandboxed Electron setup/login/restart E2E pass on macOS arm64.
+2. Authentication/admin: first-run/login, school editing with stale-write protection, paginated user management, password reset, role editing, scoped permission guards, last-super-admin protection and transactional audit implemented. Profile relations/assignment and default grading scheme remain; milestone not complete.
 3. Academic administration: year/semester editing, grade levels, classrooms, employees/teacher roles, subjects, courses and assignments remain.
 4. Students: students/guardians, search/pagination, enrollment and effective-dated classroom history remain.
 5. Teaching: overlap-safe timetable, session roster snapshots and atomic attendance grid remain.
@@ -32,4 +32,4 @@ One local school/database. Thai default, English planned. Windows unsigned NSIS 
 
 ## Checks
 
-Current tests cover required PRAGMAs, migration idempotence, setup rollback, persisted setup, password hashing, sessions/backoff and a real sandboxed Electron setup/login/restart flow. Test and build each milestone before its local commit. Add tests alongside domain implementation, not only at the final milestone.
+Current verification: TypeScript/svelte-check, lint, formatting, production bundle and 19 temporary-SQLite/security tests pass. Electron E2E passes setup → login → edit school → create finance user → create scoped role → logout → restart. It checks renderer isolation, negative IPC payloads, anonymous access denial, no renderer runtime errors and layouts at 1280/1440/1920 widths. Migration CLI and no-schema-drift generation pass. A real `yarn dev` launch reached application-ready and its owned process group was stopped afterward. Visual review used real Electron screenshots in-thread; the browser tool was unavailable because its installed version is unsupported. The UI detector returned no findings. Online pre-migration snapshot is integrity-checked and finalized in DELETE journal mode so the snapshot is self-contained. CI is configured for Windows/macOS checks and Windows NSIS build but has not run; installed-Windows smoke remains a release blocker. Test each milestone before its local commit.

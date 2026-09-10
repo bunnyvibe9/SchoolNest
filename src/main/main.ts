@@ -10,6 +10,9 @@ import { SystemService } from './services/system.service'
 import { AuthService } from './services/auth.service'
 import { SetupService } from './services/setup.service'
 import { registerIpc } from './ipc/register'
+import { SchoolService } from './services/school.service'
+import { UserService } from './services/user.service'
+import { RoleService } from './services/role.service'
 
 app.setName('School Manager')
 // Explicit test directory is accepted only in unpackaged builds, never through renderer input.
@@ -50,6 +53,9 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          school: new SchoolService(database.db, auth),
+          users: new UserService(database.db, auth),
+          roles: new RoleService(database.db, auth),
           setup: new SetupService(database.db),
           system: new SystemService(new SystemRepository(database.db), app.getVersion()),
         }
@@ -72,6 +78,18 @@ if (!app.requestSingleInstanceLock()) {
           },
         })
         secureWindow(window)
+        window.webContents.on('will-prevent-unload', (event) => {
+          if (!window) return
+          const choice = dialog.showMessageBoxSync(window, {
+            type: 'question',
+            buttons: ['กลับไปบันทึก', 'ปิดโดยไม่บันทึก'],
+            defaultId: 0,
+            cancelId: 0,
+            message: 'มีข้อมูลที่ยังไม่ได้บันทึก',
+            detail: 'ต้องการปิดและทิ้งการแก้ไขหรือไม่?',
+          })
+          if (choice === 1) event.preventDefault()
+        })
         cleanupIpc = registerIpc(window, origin, services, log)
         window.once('ready-to-show', () => window?.show())
         window.webContents.on('render-process-gone', () => {
@@ -96,7 +114,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     .catch(() => app.quit())
   app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', () => {
+  app.on('will-quit', () => {
     auth?.clear()
     cleanupIpc?.()
     if (database?.sqlite.open) database.close()

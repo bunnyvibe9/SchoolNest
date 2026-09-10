@@ -6,6 +6,16 @@ import { AuthService } from '../services/auth.service'
 import { SetupService } from '../services/setup.service'
 import { SystemService } from '../services/system.service'
 import { AppError, publicError } from '../utils/errors'
+import type { SchoolService } from '../services/school.service'
+import type { UserService } from '../services/user.service'
+import type { RoleService } from '../services/role.service'
+import { registerSchoolIpc } from './school.ipc'
+import { registerUserIpc } from './user.ipc'
+export type IpcRegistrar = <S extends z.ZodType, T>(
+  channel: string,
+  schema: S,
+  operation: (payload: z.output<S>, senderId: number) => T | Promise<T>,
+) => void
 
 export function trustedFrame(url: string, expectedOrigin: string): boolean {
   try {
@@ -23,7 +33,14 @@ export function trustedFrame(url: string, expectedOrigin: string): boolean {
 export function registerIpc(
   window: BrowserWindow,
   origin: string,
-  services: { auth: AuthService; setup: SetupService; system: SystemService },
+  services: {
+    auth: AuthService
+    setup: SetupService
+    system: SystemService
+    school: SchoolService
+    users: UserService
+    roles: RoleService
+  },
   log: (event: string, error?: unknown) => void,
 ) {
   const channels: string[] = []
@@ -61,5 +78,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerSchoolIpc(handle, services.school)
+  registerUserIpc(handle, services.users, services.roles)
   return () => channels.forEach((channel) => ipcMain.removeHandler(channel))
 }

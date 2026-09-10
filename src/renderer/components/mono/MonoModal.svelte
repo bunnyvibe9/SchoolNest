@@ -6,7 +6,17 @@
     title,
     children,
     drawer = false,
-  }: { open?: boolean; title: string; children: Snippet; drawer?: boolean } = $props()
+    beforeClose = () => true,
+  }: {
+    open?: boolean
+    title: string
+    children: Snippet
+    drawer?: boolean
+    beforeClose?: () => boolean
+  } = $props()
+  function close() {
+    if (beforeClose()) open = false
+  }
   let dialog: HTMLDialogElement
   const id = $props.id()
   $effect(() => {
@@ -21,11 +31,14 @@
   class:drawer
   aria-labelledby={id}
   onclose={() => (open = false)}
-  oncancel={() => (open = false)}
+  oncancel={(event) => {
+    event.preventDefault()
+    close()
+  }}
 >
   <div class="row between heading">
     <h2 {id}>{title}</h2>
-    <MonoIconButton label="ปิด" onclick={() => (open = false)}>×</MonoIconButton>
+    <MonoIconButton label="ปิด" onclick={close}>×</MonoIconButton>
   </div>
   {@render children()}
 </dialog>

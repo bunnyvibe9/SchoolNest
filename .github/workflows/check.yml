@@ -1,0 +1,36 @@
+name: Check desktop application
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn typecheck
+      - run: yarn lint
+      - run: yarn format:check
+      - run: yarn test
+      - run: yarn test:e2e
+      - if: runner.os == 'Windows'
+        run: yarn dist:win
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-checks-${{ matrix.os }}
+          path: |
+            test-results/
+            release/*.exe
+            release/*.blockmap
+          if-no-files-found: ignore

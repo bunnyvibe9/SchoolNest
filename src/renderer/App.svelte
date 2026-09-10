@@ -1,4 +1,4 @@
-<!-- THESIS: a local school ledger, not a decorative dashboard. OWN-WORLD: square grayscale controls and readable Thai system type. STORY: configure a school, authenticate, operate. FIRST VIEWPORT: SCHOOL/ identity at left and one focused setup/login form at right. FORM: the user's pinned desktop MONO direction. -->
+<!-- MONO desktop: school identity and academic context remain fixed while the permission-scoped workspace scrolls independently. -->
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { SessionUser, SystemStatus } from '../shared/types/api'
@@ -8,20 +8,32 @@
   import MonoTopbar from './components/mono/MonoTopbar.svelte'
   import MonoSidebar from './components/mono/MonoSidebar.svelte'
   import MonoCommandPalette from './components/mono/MonoCommandPalette.svelte'
-  import MonoCard from './components/mono/MonoCard.svelte'
+  import MonoEmptyState from './components/mono/MonoEmptyState.svelte'
   import { message, unwrap } from './utils/result'
-  let status = $state<SystemStatus | null>(null)
-  let user = $state<SessionUser | null>(null)
+  import { allowLeave, warnBeforeUnload } from './stores/navigation'
+  import { routes } from './routes'
+  let status = $state<SystemStatus | null>(null),
+    user = $state<SessionUser | null>(null)
   let error = $state(''),
     loading = $state(true),
-    palette = $state(false)
+    palette = $state(false),
+    path = $state(window.location.hash.slice(1) || '/settings')
+  const available = $derived(routes.filter((route) => user?.permissions.includes(route.permission)))
+  const route = $derived(available.find((route) => route.path === path))
+  const component = $derived(route?.load())
+  async function refreshContext() {
+    status = unwrap(await window.school.system.status())
+  }
+  async function refreshSession() {
+    user = unwrap(await window.school.auth.current())
+  }
   async function initialize() {
     loading = true
     error = ''
     try {
       if (!window.school) throw new Error('กรุณาเปิดผ่าน Desktop Application ด้วย yarn dev')
-      status = unwrap(await window.school.system.status())
-      user = unwrap(await window.school.auth.current())
+      await refreshContext()
+      await refreshSession()
     } catch (cause) {
       error = message(cause)
     } finally {
@@ -29,11 +41,31 @@
     }
   }
   async function logout() {
+    if (!allowLeave()) return
     try {
       unwrap(await window.school.auth.logout())
       user = null
     } catch (cause) {
       error = message(cause)
+    }
+  }
+  function navigate(destination: string) {
+    if (!allowLeave()) return
+    path = destination
+    window.location.hash = destination
+  }
+  function hashChanged() {
+    const next = window.location.hash.slice(1) || '/settings'
+    if (next === path) return
+    if (allowLeave()) path = next
+    else window.location.replace(`#${path}`)
+  }
+  function linkClicked(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#/"]')
+    if (link) {
+      event.preventDefault()
+      navigate(link.hash.slice(1))
     }
   }
   function shortcut(event: KeyboardEvent) {
@@ -47,7 +79,12 @@
   })
 </script>
 
-<svelte:window onkeydown={shortcut} />
+<svelte:window
+  onkeydown={shortcut}
+  onhashchange={hashChanged}
+  onclick={linkClicked}
+  onbeforeunload={warnBeforeUnload}
+/>
 {#if loading}<main class="auth-content" aria-busy="true">
     <p role="status">กำลังเปิดฐานข้อมูลโรงเรียน…</p>
   </main>
@@ -64,41 +101,46 @@
     onlogin={(value) => {
       user = value
       error = ''
+      if (!routes.some((item) => item.path === path && value.permissions.includes(item.permission)))
+        navigate(
+          routes.find((item) => value.permissions.includes(item.permission))?.path ?? '/settings',
+        )
     }}
   />
 {:else}<div class="app-layout">
     <MonoTopbar
       schoolName={status.schoolName ?? ''}
       context={`${status.academicYear ?? '—'} / ${status.semester ?? '—'}`}
-      ><span class="mono">{user.username}</span><MonoButton variant="ghost" onclick={logout}
-        >ออกจากระบบ</MonoButton
-      ></MonoTopbar
-    ><MonoSidebar current="/settings" items={[{ href: '/settings', label: 'โรงเรียน' }]} />
+      ><span class="mono">{user.username}</span><MonoButton
+        variant="ghost"
+        onclick={() => (palette = true)}
+        aria-label="ค้นหาคำสั่ง">⌕</MonoButton
+      ><MonoButton variant="ghost" onclick={logout}>ออกจากระบบ</MonoButton></MonoTopbar
+    ><MonoSidebar
+      current={path}
+      items={available.map((item) => ({ href: item.path, label: item.label }))}
+    />
     <main class="main-content">
-      <div class="page-header">
-        <div>
-          <p class="mono muted">WORKSPACE</p>
-          <h1>โรงเรียน</h1>
-        </div>
-        <MonoButton variant="secondary" onclick={() => (palette = true)}
-          >ไปที่… <span class="mono">⌘ K</span></MonoButton
-        >
-      </div>
-      {#if error}<p role="alert" class="error">{error}</p>{/if}
-      <div class="stack">
-        <MonoCard title={status.schoolName ?? ''}
-          ><div class="row between">
-            <p>ปีการศึกษา {status.academicYear} · {status.semester}</p>
-            <span class="mono muted">v{status.version}</span>
-          </div></MonoCard
-        >
-        <p class="muted">เข้าสู่ระบบในพื้นที่ทำงานของโรงเรียนแล้ว</p>
-      </div>
+      {#if error}<p role="alert" class="error">{error}</p>{/if}{#if component}{#await component}<p
+            role="status"
+          >
+            กำลังเปิดหน้า…
+          </p>{:then module}<module.default
+            canEdit={user.permissions.includes('school.manage')}
+            onchange={refreshContext}
+            onSessionChange={refreshSession}
+          />{:catch}<p class="error" role="alert">
+            เปิดหน้าไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่
+          </p>{/await}{:else}<MonoEmptyState
+          title="ไม่มีสิทธิ์เข้าถึงหน้านี้"
+          description="เลือกเมนูที่คุณมีสิทธิ์ หรือขอให้ผู้ดูแลระบบกำหนดสิทธิ์เพิ่มเติม"
+        />{/if}
     </main>
   </div>
   <MonoCommandPalette
     bind:open={palette}
     commands={[
+      ...available.map((item) => ({ label: item.label, run: () => navigate(item.path) })),
       {
         label: 'ออกจากระบบ',
         run: () => {

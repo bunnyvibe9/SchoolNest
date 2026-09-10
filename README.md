@@ -2,7 +2,7 @@
 
 Local-first school administration desktop app. Thai-first MONO interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
 
-> Work in progress, not a production release. Implemented: secured desktop foundation, MONO components, migrated database, atomic first-run school setup, login/logout and in-memory permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
+> Work in progress, not a production release. Implemented: secured desktop foundation, 24 MONO components, migrated database, atomic first-run school setup, login/logout, school editing, paginated user management, password reset, role editing and scoped Main-process permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ yarn build
 yarn dist:win
 ```
 
-`test` rebuilds the native dependency for Node; `test:e2e` rebuilds for Electron and launches the real built app with isolated temporary userData. If switching runtimes manually, run `yarn native:electron` before launching Electron. Close the running app before dependency rebuilds or migration commands.
+`test` rebuilds the native dependency for Node and restores Electron compatibility even after test failures; `test:e2e` rebuilds for Electron and launches the real built app with isolated temporary userData. `yarn dev` also ensures the Electron native build is ready. If switching runtimes manually, run `yarn native:electron` before launching Electron. Close the running app before dependency rebuilds or migration commands.
 
 `dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
 
@@ -62,7 +62,7 @@ scripts/       Development migrations, seed and native build tools
 tests/         Temporary-SQLite integration tests and Electron E2E
 ```
 
-IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt. Account credentials, request payloads and personal data are excluded from technical logs.
+IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions and resource scope. Administrative operations require school scope; assigned/own grants cannot silently become school-wide access. Account DTOs expose no password hashes. The last active super-admin and the immutable root role are protected, and administrators cannot grant or reset accounts above their own permissions. Profile-bound roles currently reject assignment until the profile workflow is implemented. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt. Account credentials, request payloads and personal data are excluded from technical logs.
 
 Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [MONO](https://github.com/layogtima/mono) is visual inspiration only, not copied code.
 

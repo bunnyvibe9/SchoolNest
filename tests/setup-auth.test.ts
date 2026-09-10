@@ -10,14 +10,7 @@ import { AuthService } from '../src/main/services/auth.service'
 import { appUser } from '../src/main/database/schema/auth'
 import { school } from '../src/main/database/schema/school'
 import { hashPassword, verifyPassword } from '../src/main/utils/password'
-import type { SetupInput } from '../src/shared/schemas/setup'
-
-export const setupInput: SetupInput = {
-  school: { code: 'TEST', nameTh: 'โรงเรียนทดสอบ', nameEn: '', address: '', phone: '', email: '' },
-  academicYear: { name: '2569', startDate: '2026-05-01', endDate: '2027-04-30' },
-  semester: { name: 'ภาคเรียนที่ 1', termNo: 1, startDate: '2026-05-01', endDate: '2026-10-31' },
-  admin: { username: 'admin', password: 'a secure test password' },
-}
+import { setupInput } from './fixtures'
 let folder: string, connection: ReturnType<typeof openDatabase>
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'school-test-'))

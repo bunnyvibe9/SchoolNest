@@ -26,7 +26,8 @@ export class AuthService {
         input.password,
         user?.passwordHash ?? (await this.dummyHash),
       )
-      if (!user?.active || !valid) {
+      const currentUser = user ? this.repository.findById(user.id) : undefined
+      if (!currentUser?.active || !valid || currentUser.passwordHash !== user?.passwordHash) {
         this.failureCount++
         this.blockedUntil =
           this.now() + Math.min(60_000, 1000 * 2 ** Math.min(this.failureCount - 1, 6))
@@ -34,8 +35,8 @@ export class AuthService {
       }
       this.failureCount = 0
       this.blockedUntil = 0
-      this.repository.recordLogin(user.id)
-      this.sessions.set(senderId, { userId: user.id, lastActivity: this.now() })
+      this.repository.recordLogin(currentUser.id)
+      this.sessions.set(senderId, { userId: currentUser.id, lastActivity: this.now() })
       return this.requireUser(senderId)
     } finally {
       this.loginPending = false
@@ -66,14 +67,28 @@ export class AuthService {
     if (!user) throw new AppError('UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบอีกครั้ง')
     return user
   }
-  authorize(senderId: number, permission: PermissionCode): { user: SessionUser; scopes: Scope[] } {
+  authorize(
+    senderId: number,
+    permission: PermissionCode,
+    supportedScopes: Scope[] = ['school'],
+  ): { user: SessionUser; scopes: Scope[] } {
     const user = this.requireUser(senderId)
     const scopes = this.repository
       .grants(user.id)
-      .filter((grant) => grant.code === permission)
+      .filter((grant) => grant.code === permission && supportedScopes.includes(grant.scope))
       .map((grant) => grant.scope)
     if (!scopes.length) throw new AppError('FORBIDDEN', 'คุณไม่มีสิทธิ์ทำรายการนี้')
     return { user, scopes }
+  }
+  canGrant(senderId: number, code: PermissionCode, scope: Scope): boolean {
+    const user = this.requireUser(senderId)
+    return this.repository
+      .grants(user.id)
+      .some((grant) => grant.code === code && (grant.scope === 'school' || grant.scope === scope))
+  }
+  invalidateUser(userId: string) {
+    for (const [senderId, session] of this.sessions)
+      if (session.userId === userId) this.sessions.delete(senderId)
   }
   logout(senderId: number) {
     this.sessions.delete(senderId)
