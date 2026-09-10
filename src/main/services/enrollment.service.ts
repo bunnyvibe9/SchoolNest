@@ -1,3 +1,4 @@
+import { AttendanceRepository } from '../repositories/attendance.repository'
 import { randomUUID } from 'node:crypto'
 import type { SchoolDatabase } from '../database/database'
 import { AuthService } from './auth.service'
@@ -54,6 +55,10 @@ export class EnrollmentService {
           'วันที่ลงทะเบียนต้องไม่ก่อนวันรับเข้า',
         )
         this.target(db, user.schoolId, input.academicYearId, input.classroomId, input.startDate)
+        assertRule(
+          !new AttendanceRepository(db).hasRoomSessions(input.classroomId, input.startDate),
+          'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนลงทะเบียนย้อนหลัง',
+        )
         const r = new EnrollmentRepository(db)
         assertRule(
           !r.forStudent(input.studentId).some((row) => row.academicYearId === input.academicYearId),
@@ -83,6 +88,12 @@ export class EnrollmentService {
         assertRule(input.startDate > history.startDate, 'วันย้ายต้องหลังวันเริ่มต้นรายการล่าสุด')
         assertRule(input.classroomId !== history.classroomId, 'กรุณาเลือกห้องเรียนอื่น')
         this.target(db, schoolId, record.academicYearId, input.classroomId, input.startDate)
+        const attendance = new AttendanceRepository(db)
+        assertRule(
+          !attendance.hasRoomSessions(history.classroomId, input.startDate) &&
+            !attendance.hasRoomSessions(input.classroomId, input.startDate),
+          'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนย้ายย้อนหลัง',
+        )
         r.closeHistory(history.id, input.startDate, now)
         r.addHistory(randomUUID(), record.id, input.classroomId, input.startDate, input.reason, now)
         r.update(record.id, now)
@@ -106,6 +117,10 @@ export class EnrollmentService {
         assertRule(
           input.endDate > history.startDate && input.endDate <= nextDate(year.endDate),
           'วันสิ้นสุดต้องหลังวันเริ่มต้นล่าสุดและไม่เกินวันถัดจากสิ้นปี',
+        )
+        assertRule(
+          !new AttendanceRepository(db).hasRoomSessions(history.classroomId, input.endDate),
+          'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนสิ้นสุดย้อนหลัง',
         )
         r.closeHistory(history.id, input.endDate, now)
         r.update(record.id, now, {

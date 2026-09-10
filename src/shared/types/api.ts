@@ -1,3 +1,11 @@
+import type {
+  AttendanceSummary,
+  AttendanceDetails,
+  AttendanceListInput,
+  AttendanceCreateInput,
+  AttendanceSaveInput,
+  AttendanceTransitionInput,
+} from '../schemas/attendance'
 import type { TimetableItem, TimetableSaveInput, TimetableListInput } from '../schemas/timetable'
 import type {
   GuardianUpdateInput,
@@ -48,6 +56,14 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  attendance: {
+    findAll(input: AttendanceListInput): Promise<AppResult<Page<AttendanceSummary>>>
+    slots(input: AttendanceListInput): Promise<AppResult<Page<{ id: string; label: string }>>>
+    findById(id: string): Promise<AppResult<AttendanceDetails>>
+    create(input: AttendanceCreateInput): Promise<AppResult<AttendanceDetails>>
+    save(input: AttendanceSaveInput): Promise<AppResult<AttendanceDetails>>
+    transition(input: AttendanceTransitionInput): Promise<AppResult<AttendanceDetails>>
+  }
   timetable: {
     findAll(input: TimetableListInput): Promise<AppResult<Page<TimetableItem>>>
     findById(id: string): Promise<AppResult<TimetableItem>>

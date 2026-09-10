@@ -1,0 +1,303 @@
+import { seedAttendance } from '../scripts/seed-attendance'
+import { beforeEach, afterEach, it, expect, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { randomUUID } from 'node:crypto'
+import { openDatabase } from '../src/main/database/database'
+import { SetupService } from '../src/main/services/setup.service'
+import { AuthService } from '../src/main/services/auth.service'
+import { AuthRepository } from '../src/main/repositories/auth.repository'
+import { AcademicService } from '../src/main/services/academic.service'
+import { TimetableService } from '../src/main/services/timetable.service'
+import { StudentService } from '../src/main/services/student.service'
+import { EnrollmentService } from '../src/main/services/enrollment.service'
+import { AttendanceService } from '../src/main/services/attendance.service'
+import { UserService } from '../src/main/services/user.service'
+import { RoleService } from '../src/main/services/role.service'
+import { seedAcademics } from '../scripts/seed-academics'
+import { seedStudents } from '../scripts/seed-students'
+import { seedTimetable } from '../scripts/seed-timetable'
+import { setupInput } from './fixtures'
+import type { TimetableItem } from '../src/shared/schemas/timetable'
+let directory: string,
+  connection: ReturnType<typeof openDatabase>,
+  auth: AuthService,
+  academics: AcademicService,
+  timetables: TimetableService,
+  students: StudentService,
+  enrollments: EnrollmentService,
+  service: AttendanceService,
+  slot: TimetableItem
+const query = { page: 1, pageSize: 100, search: '' },
+  date = '2026-06-01'
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-15T05:00:00Z'))
+  directory = mkdtempSync(join(tmpdir(), 'school-attendance-'))
+  connection = openDatabase(join(directory, 'school.db'), resolve('src/main/database/migrations'))
+  await new SetupService(connection.db).complete(setupInput)
+  auth = new AuthService(new AuthRepository(connection.db))
+  await auth.login(1, setupInput.admin)
+  academics = new AcademicService(connection.db, auth)
+  timetables = new TimetableService(connection.db, auth)
+  students = new StudentService(connection.db, auth)
+  enrollments = new EnrollmentService(connection.db, auth)
+  service = new AttendanceService(connection.db, auth)
+  seedAcademics(academics, 1)
+  seedStudents(academics, students, enrollments, 1)
+  seedTimetable(academics, timetables, 1)
+  slot = timetables.list(1, { ...query, weekday: 1 }).items[0]!
+})
+afterEach(() => {
+  vi.useRealTimers()
+  connection.close()
+  rmSync(directory, { recursive: true, force: true })
+})
+it('snapshots the dated roster, keeps unmarked distinct from absent and enforces draft/save/reopen/cancel', () => {
+  const session = service.create(1, { timetableId: slot.id, date })
+  expect(session.entries).toHaveLength(10)
+  expect(session.entries.every((e) => e.status === null)).toBe(true)
+  const entries = session.entries.map(({ studentId }, i) => ({
+    studentId,
+    status: i === 0 ? ('absent' as const) : null,
+    note: '',
+  }))
+  const draft = service.save(1, {
+    id: session.id,
+    expectedUpdatedAt: session.updatedAt,
+    entries,
+    complete: false,
+  })
+  expect(draft.entries[0]!.status).toBe('absent')
+  expect(draft.entries[1]!.status).toBeNull()
+  expect(() =>
+    service.save(1, { id: draft.id, expectedUpdatedAt: draft.updatedAt, entries, complete: true }),
+  ).toThrow('ทุกคน')
+  const saved = service.save(1, {
+    id: draft.id,
+    expectedUpdatedAt: draft.updatedAt,
+    entries: entries.map((e) => ({ ...e, status: e.status ?? 'present' })),
+    complete: true,
+  })
+  expect(saved.status).toBe('saved')
+  expect(() =>
+    service.save(1, { id: saved.id, expectedUpdatedAt: saved.updatedAt, entries, complete: false }),
+  ).toThrow('เปิดแก้ไข')
+  const reopened = service.transition(1, {
+    id: saved.id,
+    expectedUpdatedAt: saved.updatedAt,
+    action: 'reopen',
+    reason: 'แก้ไขสถานะตามหลักฐาน',
+  })
+  expect(reopened.status).toBe('draft')
+  const cancelled = service.transition(1, {
+    id: reopened.id,
+    expectedUpdatedAt: reopened.updatedAt,
+    action: 'cancel',
+    reason: 'สร้างผิดคาบ',
+  })
+  expect(cancelled.status).toBe('cancelled')
+  expect(cancelled.entries).toEqual(saved.entries)
+  expect(() =>
+    service.transition(1, {
+      id: cancelled.id,
+      expectedUpdatedAt: cancelled.updatedAt,
+      action: 'reopen',
+      reason: 'ลองใหม่',
+    }),
+  ).toThrow('สถานะคาบเรียน')
+  const replacement = service.create(1, { timetableId: slot.id, date })
+  expect(replacement.id).not.toBe(session.id)
+  expect(service.list(1, query).total).toBe(2)
+})
+it('retains names after student edits and protects snapshots against backdated enrollment changes', () => {
+  const session = service.create(1, { timetableId: slot.id, date }),
+    entry = session.entries[0]!,
+    student = students.get(1, entry.studentId),
+    enrollment = student.enrollments[0]!
+  students.save(1, {
+    id: student.id,
+    expectedUpdatedAt: student.updatedAt,
+    data: { ...student.data, firstName: 'ชื่อใหม่' },
+    guardians: student.guardians.map((g) => ({
+      guardianId: g.id,
+      relationship: g.relationship,
+      isPrimary: g.isPrimary,
+    })),
+  })
+  expect(service.get(1, session.id).entries[0]!.studentName).toBe(entry.studentName)
+  const room = academics
+    .list(1, 'classroom', query)
+    .items.find((r) => r.id !== enrollment.history[0]!.classroomId)!
+  expect(() =>
+    enrollments.transfer(1, {
+      id: enrollment.id,
+      expectedUpdatedAt: enrollment.updatedAt,
+      classroomId: room.id,
+      startDate: date,
+      reason: 'ย้ายย้อนหลัง',
+    }),
+  ).toThrow('คาบเช็กชื่อ')
+  expect(() =>
+    enrollments.end(1, {
+      id: enrollment.id,
+      expectedUpdatedAt: enrollment.updatedAt,
+      endDate: date,
+      status: 'withdrawn',
+      reason: 'ย้อนหลัง',
+    }),
+  ).toThrow('คาบเช็กชื่อ')
+  enrollments.transfer(1, {
+    id: enrollment.id,
+    expectedUpdatedAt: enrollment.updatedAt,
+    classroomId: room.id,
+    startDate: '2026-06-02',
+    reason: 'ย้ายหลังคาบเรียน',
+  })
+  expect(service.get(1, session.id).entries).toHaveLength(10)
+  expect(service.create(1, { timetableId: slot.id, date: '2026-06-08' }).entries).toHaveLength(9)
+})
+it('rejects duplicate, future, off-day and out-of-term sessions, and locks used timetable times', () => {
+  service.create(1, { timetableId: slot.id, date })
+  expect(() => service.create(1, { timetableId: slot.id, date })).toThrow('มีคาบเช็กชื่อ')
+  expect(() => service.create(1, { timetableId: slot.id, date: '2026-06-22' })).toThrow('ล่วงหน้า')
+  expect(() => service.create(1, { timetableId: slot.id, date: '2026-06-02' })).toThrow('วันเรียน')
+  expect(() => service.create(1, { timetableId: slot.id, date: '2026-04-27' })).toThrow('ภาคเรียน')
+  expect(() =>
+    timetables.save(1, {
+      id: slot.id,
+      expectedUpdatedAt: slot.updatedAt,
+      courseId: slot.courseId,
+      weekday: 2,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      active: true,
+    }),
+  ).toThrow('ประวัติเช็กชื่อ')
+})
+it('rejects roster injection, missing rows, duplicate IDs, stale versions and malformed statuses', () => {
+  const session = service.create(1, { timetableId: slot.id, date }),
+    entries = session.entries.map(({ studentId }) => ({
+      studentId,
+      status: 'present' as const,
+      note: '',
+    })),
+    input = { id: session.id, expectedUpdatedAt: session.updatedAt, complete: true, entries }
+  expect(() => service.save(1, { ...input, entries: entries.slice(1) })).toThrow('รายชื่อ')
+  expect(() =>
+    service.save(1, {
+      ...input,
+      entries: entries.map((e, i) => (i ? e : { ...e, studentId: randomUUID() })),
+    }),
+  ).toThrow('รายชื่อ')
+  expect(() => service.save(1, { ...input, entries: [...entries, entries[0]!] })).toThrow('ซ้ำ')
+  service.save(1, input)
+  expect(() => service.save(1, input)).toThrow('ข้อมูลถูกเปลี่ยนแล้ว')
+  expect(() =>
+    connection.sqlite
+      .prepare('UPDATE attendance_record SET status = ? WHERE session_id = ?')
+      .run('unmarked-is-absent', session.id),
+  ).toThrow('CHECK')
+})
+it('scopes reads, slot selection and writes to course teachers or the homeroom teacher', async () => {
+  const session = service.create(1, { timetableId: slot.id, date }),
+    offering = academics.get(1, 'course', { id: slot.courseId })
+  if (offering.kind !== 'course') throw Error('course')
+  const room = academics.get(1, 'classroom', { id: offering.data.classroomId })
+  if (room.kind !== 'classroom') throw Error('room')
+  const role = new RoleService(connection.db, auth)
+    .list(1)
+    .find((r) => r.code === 'homeroom_teacher')!
+  await new UserService(connection.db, auth).create(1, {
+    username: 'attendance.teacher',
+    password: 'attendance teacher password',
+    email: '',
+    roleIds: [role.id],
+    employeeId: room.data.homeroomTeacherId,
+  })
+  await auth.login(2, { username: 'attendance.teacher', password: 'attendance teacher password' })
+  expect(service.get(2, session.id).entries).toHaveLength(10)
+  expect(service.slots(2, query).items.some((s) => s.id === slot.id)).toBe(true)
+  const foreignSlot = timetables.list(1, { ...query, weekday: 2 }).items.find((s) => {
+    const c = academics.get(1, 'course', { id: s.courseId })
+    return (
+      c.kind === 'course' &&
+      !c.data.teachers.some((t) => t.teacherId === room.data.homeroomTeacherId)
+    )
+  })!
+  const other = service.create(1, { timetableId: foreignSlot.id, date: '2026-06-02' })
+  expect(() => service.get(2, other.id)).toThrow('ไม่พบคาบเรียน')
+  expect(service.list(2, query).total).toBe(1)
+  expect(() => service.create(2, { timetableId: foreignSlot.id, date: '2026-06-09' })).toThrow(
+    'ไม่พบตารางเรียน',
+  )
+  expect(() =>
+    service.transition(2, {
+      id: other.id,
+      expectedUpdatedAt: other.updatedAt,
+      action: 'cancel',
+      reason: 'ไม่ใช่งานของฉัน',
+    }),
+  ).toThrow('ไม่พบคาบเรียน')
+  expect(() => service.list(99, query)).toThrow()
+})
+it('rolls back snapshots, marks and transitions when audit insertion fails', () => {
+  const session = service.create(1, { timetableId: slot.id, date })
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_attendance_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => service.create(1, { timetableId: slot.id, date: '2026-06-08' })).toThrow()
+  expect(() =>
+    service.save(1, {
+      id: session.id,
+      expectedUpdatedAt: session.updatedAt,
+      complete: true,
+      entries: session.entries.map(({ studentId }) => ({ studentId, status: 'present', note: '' })),
+    }),
+  ).toThrow()
+  expect(() =>
+    service.transition(1, {
+      id: session.id,
+      expectedUpdatedAt: session.updatedAt,
+      action: 'cancel',
+      reason: 'ทดสอบ',
+    }),
+  ).toThrow()
+  expect(service.get(1, session.id)).toEqual(session)
+  expect(service.list(1, query).total).toBe(1)
+  expect(connection.sqlite.prepare('SELECT count(*) AS n FROM attendance_record').get()).toEqual({
+    n: 10,
+  })
+})
+
+it('seeds saved and unmarked draft attendance using validated services', () => {
+  expect(seedAttendance(academics, timetables, service, 1)).toBe(15)
+  expect(service.list(1, { ...query, status: 'draft' }).total).toBe(4)
+  const saved = service.list(1, { ...query, status: 'saved' }).items[0]!
+  expect(service.get(1, saved.id).entries.every((e) => e.status !== null)).toBe(true)
+})
+
+it('requires cancellation before adding a backdated student, then creates a replacement snapshot without erasing history', () => {
+  const original = service.create(1, { timetableId: slot.id, date }),
+    source = students.get(1, original.entries[0]!.studentId),
+    enrollment = source.enrollments[0]!
+  const pupil = students.save(1, { data: { ...source.data, studentCode: 'ADDED' }, guardians: [] })
+  const input = {
+    studentId: pupil.id,
+    academicYearId: enrollment.academicYearId,
+    classroomId: enrollment.history[0]!.classroomId,
+    startDate: '2026-05-01',
+  }
+  expect(() => enrollments.create(1, input)).toThrow('คาบเช็กชื่อ')
+  service.transition(1, {
+    id: original.id,
+    expectedUpdatedAt: original.updatedAt,
+    action: 'cancel',
+    reason: 'แก้ไขรายชื่อนักเรียนย้อนหลัง',
+  })
+  enrollments.create(1, input)
+  const replacement = service.create(1, { timetableId: slot.id, date })
+  expect(replacement.entries).toHaveLength(11)
+  expect(service.get(1, original.id).entries).toEqual(original.entries)
+})

@@ -50,6 +50,13 @@
       "when": 1789067253370,
       "tag": "0006_adorable_barracuda",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1789068646429,
+      "tag": "0007_graceful_rictor",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,5 @@
+import { registerAttendanceIpc } from './attendance.ipc'
+import type { AttendanceService } from '../services/attendance.service'
 import { registerTimetableIpc } from './timetable.ipc'
 import type { TimetableService } from '../services/timetable.service'
 import { ipcMain, type BrowserWindow } from 'electron'
@@ -51,6 +53,7 @@ export function registerIpc(
     students: StudentService
     enrollments: EnrollmentService
     timetable: TimetableService
+    attendance: AttendanceService
   },
   log: (event: string, error?: unknown) => void,
 ) {
@@ -89,6 +92,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerAttendanceIpc(handle, services.attendance)
   registerTimetableIpc(handle, services.timetable)
   registerAcademicIpc(handle, services.academics)
   registerStudentIpc(handle, services.students, services.enrollments)

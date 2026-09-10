@@ -1,3 +1,4 @@
+import { AttendanceRepository } from '../repositories/attendance.repository'
 import { randomUUID } from 'node:crypto'
 import type { SchoolDatabase } from '../database/database'
 import type { AuthService } from './auth.service'
@@ -59,6 +60,13 @@ export class TimetableService {
             'ข้อมูลถูกเปลี่ยนแล้ว กรุณาโหลดใหม่',
           )
           assertRule(previous.courseId === input.courseId, 'ไม่สามารถย้ายตารางเรียนไปอีกรายวิชา')
+          if (new AttendanceRepository(db).hasSlotSessions(previous.id))
+            assertRule(
+              previous.weekday === input.weekday &&
+                previous.startTime === input.startTime &&
+                previous.endTime === input.endTime,
+              'มีประวัติเช็กชื่อแล้ว ให้ปิดตารางเดิมและสร้างตารางใหม่แทน',
+            )
         }
         const data = timetableDataSchema.parse({
           courseId: input.courseId,

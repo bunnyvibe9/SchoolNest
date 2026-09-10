@@ -1,3 +1,5 @@
+import { seedAttendance } from './seed-attendance'
+import { AttendanceService } from '../src/main/services/attendance.service'
 import { seedTimetable } from './seed-timetable'
 import { TimetableService } from '../src/main/services/timetable.service'
 import { resolve } from 'node:path'
@@ -39,7 +41,7 @@ async function main() {
     })
     const auth = new AuthService(new AuthRepository(database.db))
     await auth.login(1, { username: 'demo.admin', password })
-    database.db.transaction(() => {
+    const attendanceCount = database.db.transaction(() => {
       const academics = new AcademicService(database.db, auth)
       seedAcademics(academics, 1)
       seedTimetable(academics, new TimetableService(database.db, auth), 1)
@@ -49,9 +51,15 @@ async function main() {
         new EnrollmentService(database.db, auth),
         1,
       )
+      return seedAttendance(
+        academics,
+        new TimetableService(database.db, auth),
+        new AttendanceService(database.db, auth),
+        1,
+      )
     })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Operational demo data follows later modules.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${attendanceCount} attendance sessions. Grade and finance demo data follow later modules.`,
     )
   } finally {
     database.close()

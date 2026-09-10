@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 
-test('creates academics and overlap-safe timetables through real desktop forms', async () => {
+test('creates academics, timetables and attendance through real desktop forms', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-academic-ui-'))
-  const app = await electron.launch({
+  let app = await electron.launch({
     args: ['.'],
     env: { ...process.env, SCHOOL_TEST_USER_DATA: folder },
   })
   try {
-    const page = await app.firstWindow()
+    let page = await app.firstWindow()
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await expect(page.getByRole('heading', { name: 'ยินดีต้อนรับ' })).toBeVisible()
@@ -156,6 +156,90 @@ test('creates academics and overlap-safe timetables through real desktop forms',
     await page.getByRole('button', { name: 'ค้นหา', exact: true }).click()
     await expect(page.getByText('10:00–11:00', { exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/timetable.png' })
+    await page.evaluate(async () => {
+      const offerings = await window.school.academics.course.findAll({
+        page: 1,
+        pageSize: 25,
+        search: '',
+      })
+      const years = await window.school.academics.year.findAll({
+        page: 1,
+        pageSize: 25,
+        search: '',
+      })
+      if (!offerings.success || !years.success) throw Error('academic fixture')
+      const course = offerings.data.items[0]!
+      if (course.kind !== 'course') throw Error('course')
+      for (const code of ['AT001', 'AT002']) {
+        const pupil = await window.school.students.save({
+          data: {
+            studentCode: code,
+            prefix: '',
+            firstName: code === 'AT001' ? 'สมชาย' : 'สมหญิง',
+            lastName: 'เช็กชื่อ',
+            firstNameEn: '',
+            lastNameEn: '',
+            nickname: '',
+            nationalId: '',
+            birthDate: null,
+            gender: 'unspecified',
+            phone: '',
+            email: '',
+            address: '',
+            admissionDate: '2026-05-01',
+            status: 'studying',
+            active: true,
+          },
+          guardians: [],
+        })
+        if (!pupil.success) throw Error('student fixture')
+        const enrollment = await window.school.enrollments.create({
+          studentId: pupil.data.id,
+          academicYearId: years.data.items[0]!.id,
+          classroomId: course.data.classroomId,
+          startDate: '2026-05-01',
+        })
+        if (!enrollment.success) throw Error('enrollment fixture')
+      }
+    })
+    await page.getByRole('link', { name: 'การเข้าเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'สร้างคาบเช็กชื่อ', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog
+      .getByRole('combobox', { name: 'ตารางเรียน', exact: false })
+      .selectOption({ index: 1 })
+    await dialog.getByLabel('วันที่เช็กชื่อ').fill('2026-06-01')
+    await dialog.getByRole('button', { name: 'สร้างคาบเช็กชื่อ', exact: true }).click()
+    await expect(
+      page.getByRole('heading', { name: 'บันทึกการเข้าเรียน', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toBeDisabled()
+    await page.getByRole('combobox', { name: 'สถานะ AT001', exact: true }).selectOption('absent')
+    await page.getByRole('button', { name: 'บันทึกฉบับร่าง', exact: true }).click()
+    await expect(page.getByRole('combobox', { name: 'สถานะ AT001', exact: true })).toHaveValue(
+      'absent',
+    )
+    await page.getByRole('button', { name: 'ระบุช่องว่างเป็นมาเรียน', exact: true }).click()
+    await expect(page.getByRole('combobox', { name: 'สถานะ AT001', exact: true })).toHaveValue(
+      'absent',
+    )
+    await page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toHaveCount(0)
+    await page.getByLabel('เหตุผลสำหรับเปิดแก้ไขหรือยกเลิก').fill('ได้รับใบรับรองเพิ่มเติม')
+    await page.getByRole('button', { name: 'เปิดแก้ไข', exact: true }).click()
+    await page.getByRole('combobox', { name: 'สถานะ AT001', exact: true }).selectOption('excused')
+    await page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/attendance.png' })
+    await page.getByLabel('เหตุผลสำหรับเปิดแก้ไขหรือยกเลิก').fill('คาบเรียนถูกยกเลิก')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'ยกเลิกคาบเรียน', exact: true }).click()
+    await expect(page.getByText('ยกเลิก', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'กลับรายการ', exact: true }).click()
+    await page.reload()
+    await page.getByRole('button', { name: 'เปิดคาบ 2026-06-01 09:00', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toHaveCount(0)
     await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
     await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
     dialog = page.getByRole('dialog')
@@ -190,6 +274,20 @@ test('creates academics and overlap-safe timetables through real desktop forms',
     await page.getByRole('link', { name: 'ตารางเรียน', exact: true }).click()
     await expect(page.getByText('09:00–10:00', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'เพิ่มตารางเรียน', exact: true })).toHaveCount(0)
+    await app.close()
+    app = await electron.launch({
+      args: ['.'],
+      env: { ...process.env, SCHOOL_TEST_USER_DATA: folder },
+    })
+    page = await app.firstWindow()
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.getByLabel('ชื่อผู้ใช้').fill('teacher.ui')
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill('teacher UI secure password')
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()
+    await page.getByRole('link', { name: 'การเข้าเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'เปิดคาบ 2026-06-01 09:00', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await app.close()

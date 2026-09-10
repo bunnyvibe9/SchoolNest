@@ -1,3 +1,4 @@
+import { AttendanceService } from './services/attendance.service'
 import { TimetableService } from './services/timetable.service'
 import { app, BrowserWindow, dialog, protocol } from 'electron'
 import { join, resolve } from 'node:path'
@@ -57,6 +58,7 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          attendance: new AttendanceService(database.db, auth),
           timetable: new TimetableService(database.db, auth),
           academics: new AcademicService(database.db, auth),
           students: new StudentService(database.db, auth),

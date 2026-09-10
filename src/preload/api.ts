@@ -3,6 +3,14 @@ import type { SchoolApi } from '../shared/types/api'
 
 // Each exposed function has a fixed channel; renderer never chooses an IPC channel.
 export const schoolApi: SchoolApi = {
+  attendance: {
+    findAll: (data) => ipcRenderer.invoke('attendance:list', data),
+    slots: (data) => ipcRenderer.invoke('attendance:slots', data),
+    findById: (id) => ipcRenderer.invoke('attendance:get', { id }),
+    create: (data) => ipcRenderer.invoke('attendance:create', data),
+    save: (data) => ipcRenderer.invoke('attendance:save', data),
+    transition: (data) => ipcRenderer.invoke('attendance:transition', data),
+  },
   timetable: {
     findAll: (data) => ipcRenderer.invoke('timetable:list', data),
     findById: (id) => ipcRenderer.invoke('timetable:get', { id }),
