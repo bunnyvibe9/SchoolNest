@@ -2,7 +2,7 @@
 
 Local-first school administration desktop app. Thai-first MONO interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
 
-> Work in progress, not a production release. Implemented: secured desktop foundation, 24 MONO components, migrated database, atomic first-run school setup, login/logout, school editing, paginated user management, password reset, role editing and scoped Main-process permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
+> Work in progress, not a production release. Implemented: secured desktop foundation, 24 MONO components, migrated database, atomic first-run school setup, login/logout, school editing, paginated user management, password reset, role editing, academic calendars, staff/teacher profiles, classrooms, subjects, assigned courses and scoped Main-process permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ yarn db:migrate
 
 Edit Drizzle schema, generate and review SQL, then commit both SQL and metadata. Migrations live only in `src/main/database/migrations`. No runtime `CREATE TABLE` or schema push. Startup applies committed migrations; a pending migration on an existing database first creates a verified online backup. Startup refuses a database with a newer migration timestamp.
 
-`db:migrate` targets development only. `yarn db:seed` currently creates a synthetic setup-only school in `.local/demo`, refuses an initialized database and prints a random one-time development password. Full academic/student demo data remains pending; this command never seeds production.
+`db:migrate` targets development only. `yarn db:seed` creates a synthetic school in `.local/demo` with five teachers, four levels, three classrooms, five subjects and fifteen assigned courses. It refuses existing databases and prints a random one-time development password. Student and operational demo data remain pending; this command never seeds production. To open the demo, set `SCHOOL_TEST_USER_DATA` to the absolute `.local/demo` directory before `yarn dev`; this override is ignored in packaged builds.
 
 ## Architecture and structure
 
@@ -62,7 +62,7 @@ scripts/       Development migrations, seed and native build tools
 tests/         Temporary-SQLite integration tests and Electron E2E
 ```
 
-IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions and resource scope. Administrative operations require school scope; assigned/own grants cannot silently become school-wide access. Account DTOs expose no password hashes. The last active super-admin and the immutable root role are protected, and administrators cannot grant or reset accounts above their own permissions. Profile-bound roles currently reject assignment until the profile workflow is implemented. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt. Account credentials, request payloads and personal data are excluded from technical logs.
+IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions and resource scope. Administrative operations require school scope; assigned/own grants cannot silently become school-wide access. Account DTOs expose no password hashes. The last active super-admin and the immutable root role are protected, and administrators cannot grant or reset accounts above their own permissions. Teacher accounts require a matching active employee profile. Assigned academic reads are filtered by teaching relationships, including direct IDs and reference pickers; picker responses omit HR contact data. Student/guardian profiles are still pending, so their account-role assignments remain blocked. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt. Account credentials, request payloads and personal data are excluded from technical logs.
 
 Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [MONO](https://github.com/layogtima/mono) is visual inspiration only, not copied code.
 

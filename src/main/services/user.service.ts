@@ -3,6 +3,9 @@ import type { SchoolDatabase } from '../database/database'
 import { AuthService } from './auth.service'
 import { UserRepository } from '../repositories/user.repository'
 import { AuditRepository } from '../repositories/audit.repository'
+import { ProfileRepository } from '../repositories/profile.repository'
+import { AcademicRepository } from '../repositories/academic.repository'
+import { owned, assertRule } from './academic-rules'
 import { AppError } from '../utils/errors'
 import { hashPassword } from '../utils/password'
 import { permissionCatalog, type PermissionCode } from '../../shared/permissions'
@@ -30,20 +33,26 @@ export class UserService {
     senderId: number,
     schoolId: string,
     ids: string[],
+    employeeId: string | null,
+    active = true,
   ) {
     const available = repository.roles(schoolId)
     if (ids.some((id) => !available.some((role) => role.id === id)))
       throw new AppError('VALIDATION_ERROR', 'บทบาทไม่อยู่ในโรงเรียนนี้')
     const requested = available.filter((role) => ids.includes(role.id))
-    // Profile-bound teaching/portal roles become assignable with the profile workflow.
-    if (
-      requested.some((role) =>
-        ['teacher', 'homeroom_teacher', 'student', 'parent'].includes(role.code),
-      )
-    )
-      throw new AppError(
-        'VALIDATION_ERROR',
-        'บทบาทนี้ต้องผูกประวัติบุคลากร นักเรียน หรือผู้ปกครองก่อน',
+    if (requested.some((role) => ['student', 'parent'].includes(role.code)))
+      throw new AppError('VALIDATION_ERROR', 'ต้องผูกประวัตินักเรียนหรือผู้ปกครองก่อนใช้บทบาทนี้')
+    const academic = new AcademicRepository(this.db)
+    if (employeeId) {
+      const employee = owned(academic.employee(employeeId), schoolId, active)
+      if (active) assertRule(employee.status === 'active', 'บุคลากรไม่ได้ปฏิบัติงานอยู่')
+    }
+    for (const role of requested.filter((role) =>
+      ['teacher', 'homeroom_teacher'].includes(role.code),
+    ))
+      assertRule(
+        !!employeeId && academic.employeeRoles(employeeId).includes(role.code),
+        'บัญชีครูต้องผูกบุคลากรที่มีบทบาทการสอนตรงกัน',
       )
     this.assertCanManage(repository, senderId, ids)
   }
@@ -66,14 +75,22 @@ export class UserService {
     return this.db.transaction(
       (tx) => {
         const repository = new UserRepository(tx)
-        this.validateRoles(repository, senderId, user.schoolId, input.roleIds)
+        this.validateRoles(
+          repository,
+          senderId,
+          user.schoolId,
+          input.roleIds,
+          input.employeeId ?? null,
+        )
         if (repository.usernameExists(input.username))
           throw new AppError('CONFLICT', 'ชื่อผู้ใช้นี้ถูกใช้งานแล้ว')
         const id = randomUUID()
         repository.create(id, user.schoolId, input, hash)
+        new ProfileRepository(tx).setEmployee(id, input.employeeId ?? null)
         new AuditRepository(tx).append(user.id, 'user.create', 'app_user', id, null, {
           username: input.username,
           roleIds: input.roleIds,
+          employeeId: input.employeeId ?? null,
         })
         return repository.find(user.schoolId, id)!
       },
@@ -96,7 +113,14 @@ export class UserService {
           .find((role) => role.code === 'super_admin')!
         if (previous.roleIds.includes(superRole.id))
           this.auth.authorize(senderId, 'security.manage')
-        this.validateRoles(repository, senderId, user.schoolId, input.roleIds)
+        this.validateRoles(
+          repository,
+          senderId,
+          user.schoolId,
+          input.roleIds,
+          input.employeeId === undefined ? previous.employeeId : input.employeeId,
+          input.active,
+        )
         if (
           previous.active &&
           previous.roleIds.includes(superRole.id) &&
@@ -105,13 +129,19 @@ export class UserService {
         )
           throw new AppError('CONFLICT', 'ต้องมีผู้ดูแลระบบสูงสุดที่ใช้งานได้อย่างน้อยหนึ่งคน')
         repository.update(input)
+        if (input.employeeId !== undefined)
+          new ProfileRepository(tx).setEmployee(input.id, input.employeeId)
         new AuditRepository(tx).append(
           user.id,
           'user.update',
           'app_user',
           input.id,
-          { active: previous.active, roleIds: previous.roleIds },
-          { active: input.active, roleIds: input.roleIds },
+          { active: previous.active, roleIds: previous.roleIds, employeeId: previous.employeeId },
+          {
+            active: input.active,
+            roleIds: input.roleIds,
+            employeeId: input.employeeId === undefined ? previous.employeeId : input.employeeId,
+          },
         )
         return repository.find(user.schoolId, input.id)!
       },

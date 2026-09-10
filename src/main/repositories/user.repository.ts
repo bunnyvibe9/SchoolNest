@@ -1,6 +1,7 @@
 import { and, count, eq, inArray, like, sql } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { appUser, role, rolePermission, userRole } from '../database/schema/auth'
+import { userProfile } from '../database/schema/profile'
 import type {
   ListInput,
   UserCreateInput,
@@ -12,6 +13,7 @@ export class UserRepository {
   constructor(private readonly db: SchoolDatabase) {}
   private fields = {
     id: appUser.id,
+    employeeId: userProfile.employeeId,
     username: appUser.username,
     email: appUser.email,
     active: appUser.active,
@@ -26,6 +28,7 @@ export class UserRepository {
     const items = this.db
       .select(this.fields)
       .from(appUser)
+      .leftJoin(userProfile, eq(userProfile.userId, appUser.id))
       .where(filter)
       .orderBy(appUser.username)
       .limit(input.pageSize)
@@ -49,6 +52,7 @@ export class UserRepository {
     const user = this.db
       .select(this.fields)
       .from(appUser)
+      .leftJoin(userProfile, eq(userProfile.userId, appUser.id))
       .where(and(eq(appUser.schoolId, schoolId), eq(appUser.id, id)))
       .get()
     return user

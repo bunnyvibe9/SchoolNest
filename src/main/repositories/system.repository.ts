@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { appSetting, school } from '../database/schema/school'
 import { academicYear, semester } from '../database/schema/academic'
@@ -24,7 +24,8 @@ export class SystemRepository {
         this.db
           .select({ name: semester.name })
           .from(semester)
-          .where(eq(semester.isCurrent, true))
+          .innerJoin(academicYear, eq(academicYear.id, semester.academicYearId))
+          .where(and(eq(semester.isCurrent, true), eq(academicYear.isCurrent, true)))
           .get()?.name ?? null,
     }
   }

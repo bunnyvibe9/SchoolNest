@@ -23,7 +23,26 @@ export interface SystemStatus {
   semester: string | null
   version: string
 }
+import type {
+  AcademicItem,
+  AcademicKind,
+  AcademicListInput,
+  AcademicReference,
+  SaveAcademicInput,
+} from '../schemas/academic'
+export interface AcademicApi {
+  findAll(query: AcademicListInput): Promise<AppResult<Page<AcademicItem>>>
+  findById(id: string): Promise<AppResult<AcademicItem>>
+  save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
+}
 export interface SchoolApi {
+  academics: Record<AcademicKind, AcademicApi> & {
+    references(
+      query: AcademicListInput & { kind: AcademicKind },
+    ): Promise<AppResult<Page<AcademicReference>>>
+    reference(kind: AcademicKind, id: string): Promise<AppResult<AcademicReference>>
+    gradingSchemes(): Promise<AppResult<{ id: string; name: string }[]>>
+  }
   system: { status(): Promise<AppResult<SystemStatus>> }
   setup: { complete(data: SetupInput): Promise<AppResult<null>> }
   school: {

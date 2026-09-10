@@ -1,16 +1,18 @@
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { openDatabase } from '../src/main/database/database'
 import { SetupService } from '../src/main/services/setup.service'
-import { SystemRepository } from '../src/main/repositories/system.repository'
+import { AuthRepository } from '../src/main/repositories/auth.repository'
+import { AuthService } from '../src/main/services/auth.service'
+import { AcademicService } from '../src/main/services/academic.service'
+import { seedAcademics } from './seed-academics'
 async function main() {
-  const database = openDatabase(
-    resolve('.local/demo/school.db'),
-    resolve('src/main/database/migrations'),
-  )
+  const filename = resolve('.local/demo/school.db')
+  if (existsSync(filename))
+    throw new Error('Demo database already exists; existing data was not changed.')
+  const database = openDatabase(filename, resolve('src/main/database/migrations'))
   try {
-    if (new SystemRepository(database.db).isInitialized())
-      throw new Error('Demo database is already initialized; existing data was not changed.')
     const password = randomBytes(18).toString('base64url')
     await new SetupService(database.db).complete({
       school: {
@@ -30,8 +32,11 @@ async function main() {
       },
       admin: { username: 'demo.admin', password },
     })
+    const auth = new AuthService(new AuthRepository(database.db))
+    await auth.login(1, { username: 'demo.admin', password })
+    database.db.transaction(() => seedAcademics(new AcademicService(database.db, auth), 1))
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nThis seed currently creates setup data only.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses. Student and operational demo data follow their modules.`,
     )
   } finally {
     database.close()

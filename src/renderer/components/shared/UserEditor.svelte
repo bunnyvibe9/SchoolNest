@@ -5,6 +5,7 @@
   import MonoFormField from '../mono/MonoFormField.svelte'
   import MonoButton from '../mono/MonoButton.svelte'
   import MonoCheckbox from '../mono/MonoCheckbox.svelte'
+  import AcademicPicker from './AcademicPicker.svelte'
   import { unwrap, message } from '../../utils/result'
   import { dirty } from '../../stores/navigation'
   let {
@@ -14,6 +15,7 @@
   }: { existing: UserSummary | null; roles: RoleDetails[]; onsaved: () => Promise<void> } = $props()
   let username = $state(''),
     email = $state(''),
+    employeeId = $state(''),
     password = $state(''),
     active = $state(true),
     selected = $state<string[]>([]),
@@ -22,6 +24,7 @@
   onMount(() => {
     username = existing?.username ?? ''
     email = existing?.email ?? ''
+    employeeId = existing?.employeeId ?? ''
     active = existing?.active ?? true
     selected = existing?.roleIds ?? []
   })
@@ -37,11 +40,20 @@
             email,
             active,
             roleIds: selected,
+            employeeId: employeeId || null,
             expectedUpdatedAt: existing.updatedAt,
           }),
         )
       else
-        unwrap(await window.school.users.create({ username, email, password, roleIds: selected }))
+        unwrap(
+          await window.school.users.create({
+            username,
+            email,
+            password,
+            roleIds: selected,
+            employeeId: employeeId || null,
+          }),
+        )
       password = ''
       dirty.set(false)
       await onsaved()
@@ -84,6 +96,19 @@
         bind:value={password}
       /></MonoFormField
     >{:else}<MonoCheckbox label="เปิดใช้งานบัญชี" disabled={pending} bind:checked={active} />{/if}
+  <MonoFormField id="profile-employee" label="ประวัติบุคลากร (สำหรับบัญชีครู)"
+    ><AcademicPicker
+      kind="employee"
+      id="profile-employee"
+      label="ประวัติบุคลากร"
+      value={employeeId}
+      disabled={pending}
+      onchange={(id) => {
+        employeeId = id
+        dirty.set(true)
+      }}
+    /></MonoFormField
+  >
   <fieldset disabled={pending}>
     <legend>บทบาท</legend>
     <div class="role-options">

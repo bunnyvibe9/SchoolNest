@@ -7,6 +7,7 @@ import { SetupRepository, type SetupRecords } from '../repositories/setup.reposi
 import { AuditRepository } from '../repositories/audit.repository'
 import { hashPassword } from '../utils/password'
 import { AppError } from '../utils/errors'
+import { defaultGradingRecords } from './default-grading'
 
 export class SetupService {
   private pending = false
@@ -42,6 +43,7 @@ export class SetupService {
         language: 'th',
       }
       const records: SetupRecords = {
+        grading: defaultGradingRecords(schoolId, now),
         school: { id: schoolId, ...input.school, ...stamps },
         year: { id: yearId, schoolId, ...input.academicYear, isCurrent: true, ...stamps },
         semester: {

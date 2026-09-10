@@ -125,11 +125,15 @@
             role="status"
           >
             กำลังเปิดหน้า…
-          </p>{:then module}<module.default
-            canEdit={user.permissions.includes('school.manage')}
-            onchange={refreshContext}
-            onSessionChange={refreshSession}
-          />{:catch}<p class="error" role="alert">
+          </p>{:then module}{#key path}<module.default
+              canEdit={user.permissions.includes(
+                route && 'manage' in route ? route.manage : 'school.manage',
+              )}
+              academicKind={route && 'academicKind' in route ? route.academicKind : undefined}
+              teachersOnly={route && 'teachersOnly' in route ? route.teachersOnly : false}
+              onchange={refreshContext}
+              onSessionChange={refreshSession}
+            />{/key}{:catch}<p class="error" role="alert">
             เปิดหน้าไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่
           </p>{/await}{:else}<MonoEmptyState
           title="ไม่มีสิทธิ์เข้าถึงหน้านี้"

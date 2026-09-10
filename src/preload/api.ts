@@ -3,6 +3,46 @@ import type { SchoolApi } from '../shared/types/api'
 
 // Each exposed function has a fixed channel; renderer never chooses an IPC channel.
 export const schoolApi: SchoolApi = {
+  academics: {
+    year: {
+      findAll: (data) => ipcRenderer.invoke('year:list', data),
+      findById: (id) => ipcRenderer.invoke('year:get', { id }),
+      save: (data) => ipcRenderer.invoke('year:save', data),
+    },
+    semester: {
+      findAll: (data) => ipcRenderer.invoke('semester:list', data),
+      findById: (id) => ipcRenderer.invoke('semester:get', { id }),
+      save: (data) => ipcRenderer.invoke('semester:save', data),
+    },
+    level: {
+      findAll: (data) => ipcRenderer.invoke('level:list', data),
+      findById: (id) => ipcRenderer.invoke('level:get', { id }),
+      save: (data) => ipcRenderer.invoke('level:save', data),
+    },
+    employee: {
+      findAll: (data) => ipcRenderer.invoke('employee:list', data),
+      findById: (id) => ipcRenderer.invoke('employee:get', { id }),
+      save: (data) => ipcRenderer.invoke('employee:save', data),
+    },
+    classroom: {
+      findAll: (data) => ipcRenderer.invoke('classroom:list', data),
+      findById: (id) => ipcRenderer.invoke('classroom:get', { id }),
+      save: (data) => ipcRenderer.invoke('classroom:save', data),
+    },
+    subject: {
+      findAll: (data) => ipcRenderer.invoke('subject:list', data),
+      findById: (id) => ipcRenderer.invoke('subject:get', { id }),
+      save: (data) => ipcRenderer.invoke('subject:save', data),
+    },
+    course: {
+      findAll: (data) => ipcRenderer.invoke('course:list', data),
+      findById: (id) => ipcRenderer.invoke('course:get', { id }),
+      save: (data) => ipcRenderer.invoke('course:save', data),
+    },
+    references: (data) => ipcRenderer.invoke('academic:references', data),
+    reference: (kind, id) => ipcRenderer.invoke('academic:reference', { kind, id }),
+    gradingSchemes: () => ipcRenderer.invoke('academic:grading-schemes'),
+  },
   system: { status: () => ipcRenderer.invoke('system:status') },
   setup: { complete: (data) => ipcRenderer.invoke('setup:complete', data) },
   school: {

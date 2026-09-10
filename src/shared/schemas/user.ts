@@ -15,6 +15,7 @@ export interface Page<T> {
 }
 export const userCreateSchema = z.strictObject({
   username: usernameSchema,
+  employeeId: z.uuid().nullable().optional(),
   email: z.union([z.email(), z.literal('')]),
   password: passwordSchema,
   roleIds: z
@@ -24,6 +25,7 @@ export const userCreateSchema = z.strictObject({
 })
 export const userUpdateSchema = z.strictObject({
   id: z.uuid(),
+  employeeId: z.uuid().nullable().optional(),
   email: z.union([z.email(), z.literal('')]),
   active: z.boolean(),
   roleIds: z
@@ -55,6 +57,7 @@ export type UserUpdateInput = z.infer<typeof userUpdateSchema>
 export type RoleSaveInput = z.infer<typeof roleSaveSchema>
 export interface UserSummary {
   id: string
+  employeeId: string | null
   username: string
   email: string | null
   active: boolean

@@ -1,0 +1,118 @@
+import { test, expect, _electron as electron } from '@playwright/test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { setupInput } from '../fixtures'
+
+test('creates teacher, level, classroom, subject and course through real desktop forms', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'school-academic-ui-'))
+  const app = await electron.launch({
+    args: ['.'],
+    env: { ...process.env, SCHOOL_TEST_USER_DATA: folder },
+  })
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByRole('heading', { name: 'ยินดีต้อนรับ' })).toBeVisible()
+    expect(
+      await page.evaluate((input) => window.school.setup.complete(input), setupInput),
+    ).toMatchObject({ success: true })
+    await page.reload()
+    await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+    await page.getByRole('link', { name: 'ครู', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มครู', exact: true }).click()
+    let dialog = page.getByRole('dialog')
+    await dialog.getByLabel('รหัสบุคลากร').fill('T001')
+    await dialog.locator('#academic-firstName').fill('สมชาย')
+    await dialog.locator('#academic-lastName').fill('ใจดี')
+    await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'T001', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'ระดับชั้น', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มระดับชั้น' }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.locator('#academic-code').fill('P1')
+    await dialog.locator('#academic-nameTh').fill('ป.1')
+    await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'P1', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'ห้องเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มห้องเรียน' }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.locator('#academic-code').fill('P1-1')
+    await dialog.getByLabel('ชื่อห้องเรียน').fill('ป.1/1')
+    await dialog
+      .getByRole('combobox', { name: 'ปีการศึกษา', exact: true })
+      .selectOption({ label: '2569' })
+    await dialog
+      .getByRole('combobox', { name: 'ระดับชั้น', exact: true })
+      .selectOption({ label: 'P1 ป.1' })
+    await dialog
+      .getByRole('combobox', { name: 'ครูประจำชั้น', exact: true })
+      .selectOption({ label: 'T001 สมชาย ใจดี' })
+    await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'P1-1', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'วิชา', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มวิชา', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.locator('#academic-code').fill('MATH')
+    await dialog.locator('#academic-nameTh').fill('คณิตศาสตร์')
+    await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'MATH', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'รายวิชาที่เปิดสอน', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มรายวิชาที่เปิดสอน' }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.locator('#academic-code').fill('MATH-2569-P1')
+    await dialog
+      .getByRole('combobox', { name: 'ภาคเรียน', exact: true })
+      .selectOption({ label: 'ภาคเรียนที่ 1 2569' })
+    await dialog
+      .getByRole('combobox', { name: 'วิชา', exact: true })
+      .selectOption({ label: 'MATH คณิตศาสตร์' })
+    await dialog
+      .getByRole('combobox', { name: 'ห้องเรียน', exact: true })
+      .selectOption({ label: 'P1-1 ป.1/1 2569' })
+    await dialog.getByRole('button', { name: 'เพิ่มผู้สอน' }).click()
+    await dialog
+      .getByRole('combobox', { name: 'ครูผู้สอน 1', exact: true })
+      .selectOption({ label: 'T001 สมชาย ใจดี' })
+    await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click()
+    await expect(
+      page.getByRole('cell', { name: 'MATH-2569-P1', exact: true }).first(),
+    ).toBeVisible()
+    const stored = await page.evaluate(() =>
+      window.school.academics.course.findAll({ page: 1, pageSize: 25, search: '' }),
+    )
+    expect(stored).toMatchObject({
+      success: true,
+      data: { total: 1, items: [{ data: { teachers: [{ role: 'main' }] } }] },
+    })
+    await expect(page.getByRole('cell', { name: 'คณิตศาสตร์', exact: true })).toBeVisible()
+    await page
+      .getByRole('combobox', { name: 'กรองภาคเรียน', exact: true })
+      .selectOption({ label: 'ภาคเรียนที่ 1 2569' })
+    await expect(page.getByRole('cell', { name: 'MATH-2569-P1', exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/academic-courses.png' })
+    await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.getByLabel('ชื่อผู้ใช้').fill('teacher.ui')
+    await dialog.getByLabel('รหัสผ่านเริ่มต้น').fill('teacher UI secure password')
+    await dialog
+      .getByRole('combobox', { name: 'ประวัติบุคลากร', exact: true })
+      .selectOption({ label: 'T001 สมชาย ใจดี' })
+    await dialog.getByRole('checkbox', { name: 'teacher teacher', exact: true }).check()
+    await dialog.getByRole('button', { name: 'บันทึกผู้ใช้', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'teacher.ui', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click()
+    await page.getByLabel('ชื่อผู้ใช้').fill('teacher.ui')
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill('teacher UI secure password')
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()
+    await page.getByRole('link', { name: 'รายวิชาที่เปิดสอน', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'คณิตศาสตร์', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'เพิ่มรายวิชาที่เปิดสอน' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true })).toHaveCount(0)
+  } finally {
+    await app.close()
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

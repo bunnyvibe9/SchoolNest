@@ -11,6 +11,8 @@ import type { UserService } from '../services/user.service'
 import type { RoleService } from '../services/role.service'
 import { registerSchoolIpc } from './school.ipc'
 import { registerUserIpc } from './user.ipc'
+import { registerAcademicIpc } from './academic.ipc'
+import type { AcademicService } from '../services/academic.service'
 export type IpcRegistrar = <S extends z.ZodType, T>(
   channel: string,
   schema: S,
@@ -40,6 +42,7 @@ export function registerIpc(
     school: SchoolService
     users: UserService
     roles: RoleService
+    academics: AcademicService
   },
   log: (event: string, error?: unknown) => void,
 ) {
@@ -78,6 +81,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerAcademicIpc(handle, services.academics)
   registerSchoolIpc(handle, services.school)
   registerUserIpc(handle, services.users, services.roles)
   return () => channels.forEach((channel) => ipcMain.removeHandler(channel))
