@@ -9,7 +9,9 @@
         href={`#${item.href}`}
         aria-current={current === item.href ? 'page' : undefined}
         ><Icon
-          name={item.href.includes('year') || item.href.includes('semester')
+          name={item.href.includes('year') ||
+          item.href.includes('semester') ||
+          item.href === '/timetable'
             ? 'calendar'
             : item.href.includes('employee') ||
                 item.href.includes('teacher') ||

@@ -74,6 +74,13 @@ export const routes = [
     load: () => import('./pages/AcademicRecords.svelte'),
   },
   {
+    path: '/timetable',
+    label: 'ตารางเรียน',
+    permission: 'academic.read',
+    manage: 'academic.manage',
+    load: () => import('./pages/Timetable.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',

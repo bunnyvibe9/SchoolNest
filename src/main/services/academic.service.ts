@@ -63,7 +63,7 @@ export class AcademicService {
     private readonly db: SchoolDatabase,
     private readonly auth: AuthService,
   ) {}
-  private readScope(senderId: number, kind: AcademicKind, lookup = false) {
+  readScope(senderId: number, kind: AcademicKind, lookup = false) {
     academicKindSchema.parse(kind)
     const actor = this.auth.requireUser(senderId)
     const permissions =

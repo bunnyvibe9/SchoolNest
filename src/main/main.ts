@@ -1,3 +1,4 @@
+import { TimetableService } from './services/timetable.service'
 import { app, BrowserWindow, dialog, protocol } from 'electron'
 import { join, resolve } from 'node:path'
 import { openDatabase } from './database/database'
@@ -56,6 +57,7 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          timetable: new TimetableService(database.db, auth),
           academics: new AcademicService(database.db, auth),
           students: new StudentService(database.db, auth),
           enrollments: new EnrollmentService(database.db, auth),

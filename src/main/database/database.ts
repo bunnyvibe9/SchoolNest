@@ -10,6 +10,7 @@ import * as teaching from './schema/teaching'
 import * as employees from './schema/employee'
 import * as grade from './schema/grade'
 import * as profiles from './schema/profile'
+import * as timetables from './schema/timetable'
 import * as students from './schema/student'
 
 export function openDatabase(filename: string, migrationsFolder: string) {
@@ -31,6 +32,7 @@ export function openDatabase(filename: string, migrationsFolder: string) {
         ...grade,
         ...profiles,
         ...students,
+        ...timetables,
       },
     })
     migrate(db, { migrationsFolder })

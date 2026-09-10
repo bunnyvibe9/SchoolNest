@@ -1,4 +1,6 @@
 import type { SaveAcademicInput } from '../../shared/schemas/academic'
+import { TimetableRepository } from '../repositories/timetable.repository'
+import { assertTimetableAvailable } from './timetable-rules'
 import { TeachingRepository } from '../repositories/teaching.repository'
 import { ProfileRepository } from '../repositories/profile.repository'
 import { assertRule, owned, type AcademicMutation } from './academic-rules'
@@ -46,6 +48,29 @@ export function saveTeaching(
         assertRule(
           teacher.status === 'active' && r.employeeRoles(teacher.id).includes('teacher'),
           'ผู้สอนต้องเป็นบุคลากรที่มีบทบาทครูและปฏิบัติงานอยู่',
+        )
+    }
+    const slots = new TimetableRepository(db).forCourse(id)
+    if (slots.length) {
+      const previous = r.course(id)!
+      assertRule(
+        previous.semesterId === data.semesterId &&
+          previous.classroomId === data.classroomId &&
+          previous.subjectId === data.subjectId,
+        'ไม่สามารถเปลี่ยนภาคเรียน ห้อง หรือวิชาของรายวิชาที่มีตารางเรียน',
+      )
+      if (!data.active)
+        assertRule(!slots.some((slot) => slot.active), 'กรุณาปิดตารางเรียนของรายวิชานี้ก่อน')
+      for (const slot of slots.filter((slot) => slot.active))
+        assertTimetableAvailable(
+          db,
+          slot,
+          schoolId,
+          data.classroomId,
+          data.teachers.map((t) => t.teacherId),
+          term.startDate,
+          term.endDate,
+          slot.id,
         )
     }
     writer.saveCourse(id, schoolId, data, now, exists)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 
-test('creates teacher, level, classroom, subject and course through real desktop forms', async () => {
+test('creates academics and overlap-safe timetables through real desktop forms', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-academic-ui-'))
   const app = await electron.launch({
     args: ['.'],
@@ -12,6 +12,8 @@ test('creates teacher, level, classroom, subject and course through real desktop
   })
   try {
     const page = await app.firstWindow()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
     await expect(page.getByRole('heading', { name: 'ยินดีต้อนรับ' })).toBeVisible()
     expect(
       await page.evaluate((input) => window.school.setup.complete(input), setupInput),
@@ -122,6 +124,38 @@ test('creates teacher, level, classroom, subject and course through real desktop
       ),
     )
     await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
+    await page.getByRole('link', { name: 'ตารางเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'เพิ่มตารางเรียน', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog
+      .getByRole('combobox', { name: 'รายวิชา', exact: true })
+      .selectOption({ label: 'MATH-2569-P1 คณิตศาสตร์ ป.1/1 2569 ภาคเรียนที่ 1' })
+    await dialog.getByRole('button', { name: 'บันทึกตารางเรียน', exact: true }).click()
+    await expect(page.getByText('09:00–10:00', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'เพิ่มตารางเรียน', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog
+      .getByRole('combobox', { name: 'รายวิชา', exact: true })
+      .selectOption({ label: 'MATH-2569-P1 คณิตศาสตร์ ป.1/1 2569 ภาคเรียนที่ 1' })
+    await dialog.getByRole('button', { name: 'บันทึกตารางเรียน', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('ทับซ้อน')
+    await dialog.getByLabel('เวลาเริ่ม', { exact: false }).fill('10:00')
+    await dialog.getByLabel('เวลาสิ้นสุด', { exact: false }).fill('11:00')
+    await dialog.getByRole('button', { name: 'บันทึกตารางเรียน', exact: true }).click()
+    await expect(page.getByText('10:00–11:00', { exact: true })).toBeVisible()
+    await page
+      .getByRole('button', { name: 'แก้ไขตารางเรียน MATH-2569-P1 10:00', exact: true })
+      .click()
+    dialog = page.getByRole('dialog')
+    await dialog.getByRole('checkbox', { name: 'เปิดใช้งานตารางเรียน' }).uncheck()
+    await dialog.getByRole('button', { name: 'บันทึกตารางเรียน', exact: true }).click()
+    await expect(page.getByText('10:00–11:00', { exact: true })).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByText('09:00–10:00', { exact: true })).toBeVisible()
+    await page.getByRole('combobox', { name: 'สถานะตารางเรียน' }).selectOption('all')
+    await page.getByRole('button', { name: 'ค้นหา', exact: true }).click()
+    await expect(page.getByText('10:00–11:00', { exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/timetable.png' })
     await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
     await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
     dialog = page.getByRole('dialog')
@@ -153,6 +187,10 @@ test('creates teacher, level, classroom, subject and course through real desktop
     await expect(page.getByRole('cell', { name: 'คณิตศาสตร์', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'เพิ่มรายวิชาที่เปิดสอน' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'ตารางเรียน', exact: true }).click()
+    await expect(page.getByText('09:00–10:00', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'เพิ่มตารางเรียน', exact: true })).toHaveCount(0)
+    expect(errors).toEqual([])
   } finally {
     await app.close()
     rmSync(folder, { recursive: true, force: true })

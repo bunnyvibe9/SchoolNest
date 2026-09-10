@@ -1,3 +1,4 @@
+import type { TimetableItem, TimetableSaveInput, TimetableListInput } from '../schemas/timetable'
 import type {
   GuardianUpdateInput,
   StudentListInput,
@@ -47,6 +48,11 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  timetable: {
+    findAll(input: TimetableListInput): Promise<AppResult<Page<TimetableItem>>>
+    findById(id: string): Promise<AppResult<TimetableItem>>
+    save(input: TimetableSaveInput): Promise<AppResult<TimetableItem>>
+  }
   students: {
     updateGuardian(input: GuardianUpdateInput): Promise<AppResult<null>>
     findAll(query: StudentListInput): Promise<AppResult<Page<StudentSummary>>>

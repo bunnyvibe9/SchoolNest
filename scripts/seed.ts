@@ -1,3 +1,5 @@
+import { seedTimetable } from './seed-timetable'
+import { TimetableService } from '../src/main/services/timetable.service'
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -40,6 +42,7 @@ async function main() {
     database.db.transaction(() => {
       const academics = new AcademicService(database.db, auth)
       seedAcademics(academics, 1)
+      seedTimetable(academics, new TimetableService(database.db, auth), 1)
       seedStudents(
         academics,
         new StudentService(database.db, auth),
@@ -48,7 +51,7 @@ async function main() {
       )
     })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses. Also seeded 30 students, 15 shared guardians and annual enrollments. Operational demo data follows later modules.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Operational demo data follows later modules.`,
     )
   } finally {
     database.close()

@@ -1,3 +1,4 @@
+import { TimetableRepository } from '../repositories/timetable.repository'
 import { AppError } from '../utils/errors'
 import { EnrollmentRepository } from '../repositories/enrollment.repository'
 import { nextDate, peakOccupancy, schoolDate } from './enrollment-rules'
@@ -70,6 +71,13 @@ export function saveCalendar(
         r.term(id)?.academicYearId === term.academicYearId,
         'ไม่สามารถย้ายภาคเรียนไปปีการศึกษาอื่น',
       )
+    if (exists && new TimetableRepository(context.db).forSemester(id).length) {
+      const previous = r.term(id)!
+      assertRule(
+        previous.startDate === term.startDate && previous.endDate === term.endDate,
+        'ไม่สามารถเปลี่ยนช่วงภาคเรียนที่มีตารางเรียนแล้ว',
+      )
+    }
     const siblings = r.terms(term.academicYearId).filter((row) => row.id !== id)
     if (term.active)
       assertRule(

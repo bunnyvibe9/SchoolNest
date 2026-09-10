@@ -1,3 +1,5 @@
+import { registerTimetableIpc } from './timetable.ipc'
+import type { TimetableService } from '../services/timetable.service'
 import { ipcMain, type BrowserWindow } from 'electron'
 import { z } from 'zod'
 import { loginSchema, setupSchema } from '../../shared/schemas/setup'
@@ -48,6 +50,7 @@ export function registerIpc(
     academics: AcademicService
     students: StudentService
     enrollments: EnrollmentService
+    timetable: TimetableService
   },
   log: (event: string, error?: unknown) => void,
 ) {
@@ -86,6 +89,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerTimetableIpc(handle, services.timetable)
   registerAcademicIpc(handle, services.academics)
   registerStudentIpc(handle, services.students, services.enrollments)
   registerSchoolIpc(handle, services.school)
