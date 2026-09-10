@@ -1,0 +1,164 @@
+import { randomUUID } from 'node:crypto'
+import type { SchoolDatabase } from '../database/database'
+import { AuthService } from './auth.service'
+import { AcademicRepository } from '../repositories/academic.repository'
+import { StudentRepository } from '../repositories/student.repository'
+import { EnrollmentRepository } from '../repositories/enrollment.repository'
+import { AuditRepository } from '../repositories/audit.repository'
+import { owned, assertRule } from './academic-rules'
+import { AppError } from '../utils/errors'
+import { nextDate, peakOccupancy, schoolDate } from './enrollment-rules'
+import {
+  enrollmentCreateSchema,
+  enrollmentTransferSchema,
+  enrollmentEndSchema,
+  type EnrollmentCreateInput,
+  type EnrollmentTransferInput,
+  type EnrollmentEndInput,
+} from '../../shared/schemas/student'
+export class EnrollmentService {
+  constructor(
+    private readonly db: SchoolDatabase,
+    private readonly auth: AuthService,
+  ) {}
+  private target(
+    db: SchoolDatabase,
+    schoolId: string,
+    yearId: string,
+    roomId: string,
+    start: string,
+  ) {
+    const academics = new AcademicRepository(db),
+      year = owned(academics.year(yearId), schoolId, true),
+      room = owned(academics.room(roomId), schoolId, true)
+    assertRule(room.academicYearId === year.id, 'ห้องเรียนและปีการศึกษาต้องตรงกัน')
+    assertRule(start >= year.startDate && start <= year.endDate, 'วันที่ต้องอยู่ในปีการศึกษา')
+    const intervals = new EnrollmentRepository(db)
+      .intervals(roomId)
+      .map((row) => ({ startDate: row.startDate, endDate: row.endDate ?? nextDate(row.yearEnd) }))
+    assertRule(
+      peakOccupancy(intervals, start, nextDate(year.endDate)) < room.capacity,
+      'ห้องเรียนเต็มในช่วงวันที่เลือก',
+    )
+  }
+  create(senderId: number, raw: EnrollmentCreateInput) {
+    const input = enrollmentCreateSchema.parse(raw),
+      { user } = this.auth.authorize(senderId, 'student.update')
+    return this.db.transaction(
+      (db) => {
+        const student = new StudentRepository(db).find(input.studentId, user.schoolId, schoolDate())
+        if (!student) throw new AppError('NOT_FOUND', 'ไม่พบนักเรียนในโรงเรียนนี้')
+        assertRule(student.active && student.status === 'studying', 'นักเรียนต้องมีสถานะกำลังศึกษา')
+        assertRule(
+          !student.admissionDate || input.startDate >= student.admissionDate,
+          'วันที่ลงทะเบียนต้องไม่ก่อนวันรับเข้า',
+        )
+        this.target(db, user.schoolId, input.academicYearId, input.classroomId, input.startDate)
+        const r = new EnrollmentRepository(db)
+        assertRule(
+          !r.forStudent(input.studentId).some((row) => row.academicYearId === input.academicYearId),
+          'มีการลงทะเบียนในปีนี้แล้ว',
+        )
+        const id = randomUUID(),
+          now = new Date().toISOString()
+        r.create(id, input.studentId, input.academicYearId, now)
+        r.addHistory(randomUUID(), id, input.classroomId, input.startDate, 'ลงทะเบียน', now)
+        new AuditRepository(db).append(user.id, 'enrollment.create', 'enrollment', id, null, {
+          studentId: input.studentId,
+          classroomId: input.classroomId,
+          startDate: input.startDate,
+        })
+        return id
+      },
+      { behavior: 'immediate' },
+    )
+  }
+  transfer(senderId: number, raw: EnrollmentTransferInput) {
+    const input = enrollmentTransferSchema.parse(raw)
+    return this.change(
+      senderId,
+      input.id,
+      input.expectedUpdatedAt,
+      (db, r, record, history, now, schoolId) => {
+        assertRule(input.startDate > history.startDate, 'วันย้ายต้องหลังวันเริ่มต้นรายการล่าสุด')
+        assertRule(input.classroomId !== history.classroomId, 'กรุณาเลือกห้องเรียนอื่น')
+        this.target(db, schoolId, record.academicYearId, input.classroomId, input.startDate)
+        r.closeHistory(history.id, input.startDate, now)
+        r.addHistory(randomUUID(), record.id, input.classroomId, input.startDate, input.reason, now)
+        r.update(record.id, now)
+        return {
+          action: 'enrollment.transfer',
+          before: { classroomId: history.classroomId },
+          after: { classroomId: input.classroomId, startDate: input.startDate },
+        }
+      },
+    )
+  }
+  end(senderId: number, raw: EnrollmentEndInput) {
+    const input = enrollmentEndSchema.parse(raw)
+    assertRule(input.endDate <= schoolDate(), 'ไม่สามารถสิ้นสุดการลงทะเบียนล่วงหน้า')
+    return this.change(
+      senderId,
+      input.id,
+      input.expectedUpdatedAt,
+      (db, r, record, history, now, schoolId) => {
+        const year = owned(new AcademicRepository(db).year(record.academicYearId), schoolId)
+        assertRule(
+          input.endDate > history.startDate && input.endDate <= nextDate(year.endDate),
+          'วันสิ้นสุดต้องหลังวันเริ่มต้นล่าสุดและไม่เกินวันถัดจากสิ้นปี',
+        )
+        r.closeHistory(history.id, input.endDate, now)
+        r.update(record.id, now, {
+          status: input.status,
+          endDate: input.endDate,
+          reason: input.reason,
+        })
+        return {
+          action: 'enrollment.end',
+          before: { status: record.status },
+          after: { status: input.status, endDate: input.endDate },
+        }
+      },
+    )
+  }
+  private change(
+    senderId: number,
+    id: string,
+    version: string,
+    operation: (
+      db: SchoolDatabase,
+      r: EnrollmentRepository,
+      record: NonNullable<ReturnType<EnrollmentRepository['find']>>,
+      history: ReturnType<StudentRepository['history']>[number],
+      now: string,
+      schoolId: string,
+    ) => { action: string; before: Record<string, unknown>; after: Record<string, unknown> },
+  ) {
+    const { user } = this.auth.authorize(senderId, 'student.update')
+    return this.db.transaction(
+      (db) => {
+        const r = new EnrollmentRepository(db),
+          record = r.find(id),
+          students = new StudentRepository(db)
+        if (!record || !students.find(record.studentId, user.schoolId, schoolDate()))
+          throw new AppError('NOT_FOUND', 'ไม่พบการลงทะเบียนในโรงเรียนนี้')
+        assertRule(record.updatedAt === version, 'ข้อมูลถูกเปลี่ยนแล้ว กรุณาโหลดใหม่')
+        assertRule(record.status === 'active', 'การลงทะเบียนสิ้นสุดแล้ว')
+        const history = students.history(id).at(-1)
+        assertRule(!!history && history.endDate === null, 'ไม่พบประวัติห้องเรียนที่เปิดอยู่')
+        const now = new Date(Math.max(Date.now(), Date.parse(record.updatedAt) + 1)).toISOString()
+        const audit = operation(db, r, record, history, now, user.schoolId)
+        new AuditRepository(db).append(
+          user.id,
+          audit.action,
+          'enrollment',
+          id,
+          audit.before,
+          audit.after,
+        )
+        return null
+      },
+      { behavior: 'immediate' },
+    )
+  }
+}

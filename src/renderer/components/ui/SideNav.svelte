@@ -13,7 +13,8 @@
             ? 'calendar'
             : item.href.includes('employee') ||
                 item.href.includes('teacher') ||
-                item.href.includes('user')
+                item.href.includes('user') ||
+                item.href.includes('student')
               ? 'people'
               : item.href.includes('settings') || item.href.includes('roles')
                 ? 'settings'

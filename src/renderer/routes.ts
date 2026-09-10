@@ -2,6 +2,13 @@ import type { PermissionCode } from '../shared/permissions'
 import type { AcademicKind } from '../shared/schemas/academic'
 export const routes = [
   {
+    path: '/students',
+    label: 'นักเรียน',
+    permission: 'student.read',
+    manage: 'student.update',
+    load: () => import('./pages/Students.svelte'),
+  },
+  {
     path: '/academic-years',
     label: 'ปีการศึกษา',
     permission: 'academic.read',

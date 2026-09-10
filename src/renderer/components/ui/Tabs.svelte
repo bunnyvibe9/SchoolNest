@@ -3,7 +3,11 @@
     value = $bindable(''),
     tabs,
     label,
-  }: { value?: string; tabs: { value: string; label: string }[]; label: string } = $props()
+  }: {
+    value?: string
+    tabs: { value: string; label: string; panelId?: string }[]
+    label: string
+  } = $props()
   function navigate(event: KeyboardEvent, index: number) {
     const next =
       event.key === 'ArrowRight'
@@ -27,6 +31,8 @@
   {#each tabs as tab, i (tab.value)}<button
       type="button"
       role="tab"
+      id={tab.panelId ? `${tab.panelId}-tab` : undefined}
+      aria-controls={tab.panelId}
       aria-selected={value === tab.value}
       tabindex={value === tab.value ? 0 : -1}
       onclick={() => (value = tab.value)}

@@ -10,6 +10,7 @@ import * as teaching from './schema/teaching'
 import * as employees from './schema/employee'
 import * as grade from './schema/grade'
 import * as profiles from './schema/profile'
+import * as students from './schema/student'
 
 export function openDatabase(filename: string, migrationsFolder: string) {
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 })
@@ -21,7 +22,16 @@ export function openDatabase(filename: string, migrationsFolder: string) {
     sqlite.pragma('busy_timeout = 5000')
     sqlite.pragma('synchronous = NORMAL')
     const db = drizzle(sqlite, {
-      schema: { ...school, ...academic, ...auth, ...teaching, ...employees, ...grade, ...profiles },
+      schema: {
+        ...school,
+        ...academic,
+        ...auth,
+        ...teaching,
+        ...employees,
+        ...grade,
+        ...profiles,
+        ...students,
+      },
     })
     migrate(db, { migrationsFolder })
     return { db, sqlite, close: () => sqlite.close() }

@@ -1,3 +1,13 @@
+import type {
+  GuardianUpdateInput,
+  StudentListInput,
+  StudentSaveInput,
+  StudentSummary,
+  StudentDetails,
+  EnrollmentCreateInput,
+  EnrollmentTransferInput,
+  EnrollmentEndInput,
+} from '../schemas/student'
 import type { AppResult } from './result'
 import type { LoginInput, SetupInput } from '../schemas/setup'
 import type { SchoolDetails, SchoolUpdateInput } from '../schemas/school'
@@ -36,6 +46,20 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  students: {
+    updateGuardian(input: GuardianUpdateInput): Promise<AppResult<null>>
+    findAll(query: StudentListInput): Promise<AppResult<Page<StudentSummary>>>
+    findById(id: string): Promise<AppResult<StudentDetails>>
+    save(input: StudentSaveInput): Promise<AppResult<StudentDetails>>
+    guardianReferences(
+      query: StudentListInput,
+    ): Promise<AppResult<Page<{ id: string; label: string }>>>
+  }
+  enrollments: {
+    create(input: EnrollmentCreateInput): Promise<AppResult<string>>
+    transfer(input: EnrollmentTransferInput): Promise<AppResult<null>>
+    end(input: EnrollmentEndInput): Promise<AppResult<null>>
+  }
   academics: Record<AcademicKind, AcademicApi> & {
     references(
       query: AcademicListInput & { kind: AcademicKind },

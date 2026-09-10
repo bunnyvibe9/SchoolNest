@@ -1,0 +1,422 @@
+import { beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { openDatabase } from '../src/main/database/database'
+import { SetupService } from '../src/main/services/setup.service'
+import { AuthService } from '../src/main/services/auth.service'
+import { AuthRepository } from '../src/main/repositories/auth.repository'
+import { AcademicService } from '../src/main/services/academic.service'
+import { StudentService } from '../src/main/services/student.service'
+import { EnrollmentService } from '../src/main/services/enrollment.service'
+import { UserService } from '../src/main/services/user.service'
+import { RoleService } from '../src/main/services/role.service'
+import { school } from '../src/main/database/schema/school'
+import { student, guardian, studentGuardian } from '../src/main/database/schema/student'
+import { peakOccupancy } from '../src/main/services/enrollment-rules'
+import { setupInput } from './fixtures'
+import type { StudentData } from '../src/shared/schemas/student'
+let folder: string,
+  connection: ReturnType<typeof openDatabase>,
+  auth: AuthService,
+  academics: AcademicService,
+  students: StudentService,
+  enrollments: EnrollmentService,
+  yearId: string,
+  roomId: string,
+  secondRoom: string
+const query = { page: 1, pageSize: 25, search: '' }
+const data: StudentData = {
+  studentCode: 'STD-001',
+  prefix: '',
+  firstName: 'สมชาย',
+  lastName: 'ใจดี',
+  firstNameEn: '',
+  lastNameEn: '',
+  nickname: 'ชาย',
+  nationalId: '',
+  birthDate: '2015-01-01',
+  gender: 'male',
+  phone: '',
+  email: '',
+  address: '',
+  admissionDate: '2026-05-01',
+  status: 'studying',
+  active: true,
+}
+beforeEach(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'school-students-'))
+  connection = openDatabase(join(folder, 'school.db'), resolve('src/main/database/migrations'))
+  await new SetupService(connection.db).complete(setupInput)
+  auth = new AuthService(new AuthRepository(connection.db))
+  await auth.login(1, setupInput.admin)
+  academics = new AcademicService(connection.db, auth)
+  students = new StudentService(connection.db, auth)
+  enrollments = new EnrollmentService(connection.db, auth)
+  yearId = academics.list(1, 'year', query).items[0]!.id
+  const level = academics.save(1, {
+    kind: 'level',
+    data: { code: 'P1', nameTh: 'ป.1', nameEn: '', levelNo: 1, sortOrder: 1, active: true },
+  })
+  roomId = academics.save(1, {
+    kind: 'classroom',
+    data: {
+      code: 'P1-1',
+      name: 'ป.1/1',
+      gradeLevelId: level.id,
+      academicYearId: yearId,
+      capacity: 1,
+      homeroomTeacherId: null,
+      active: true,
+    },
+  }).id
+  secondRoom = academics.save(1, {
+    kind: 'classroom',
+    data: {
+      code: 'P1-2',
+      name: 'ป.1/2',
+      gradeLevelId: level.id,
+      academicYearId: yearId,
+      capacity: 2,
+      homeroomTeacherId: null,
+      active: true,
+    },
+  }).id
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-01T00:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  connection.close()
+  rmSync(folder, { recursive: true, force: true })
+})
+function create(code = 'STD-001') {
+  return students.save(1, { data: { ...data, studentCode: code }, guardians: [] })
+}
+it('creates student and guardian atomically, links siblings and archives links rather than deleting people', () => {
+  const first = students.save(1, {
+    data,
+    guardians: [
+      {
+        data: {
+          firstName: 'สมหญิง',
+          lastName: 'ใจดี',
+          phone: '0811111111',
+          email: '',
+          address: '',
+          occupation: '',
+        },
+        relationship: 'มารดา',
+        isPrimary: true,
+      },
+    ],
+  })
+  const second = students.save(1, {
+    data: { ...data, studentCode: 'STD-002' },
+    guardians: [{ guardianId: first.guardians[0]!.id, relationship: 'มารดา', isPrimary: true }],
+  })
+  expect(second.guardians[0]!.id).toBe(first.guardians[0]!.id)
+  const g = first.guardians[0]!
+  const updated = {
+    firstName: g.firstName,
+    lastName: g.lastName,
+    phone: '0822222222',
+    email: g.email,
+    address: g.address,
+    occupation: g.occupation,
+  }
+  students.updateGuardian(1, { id: g.id, expectedUpdatedAt: g.updatedAt, data: updated })
+  expect(students.get(1, second.id).guardians[0]!.phone).toBe('0822222222')
+  expect(() =>
+    students.updateGuardian(1, { id: g.id, expectedUpdatedAt: g.updatedAt, data: updated }),
+  ).toThrow('ข้อมูลถูกเปลี่ยนแล้ว')
+  students.save(1, { id: first.id, expectedUpdatedAt: first.updatedAt, data, guardians: [] })
+  expect(connection.db.select().from(guardian).all()).toHaveLength(1)
+  expect(
+    connection.db
+      .select()
+      .from(studentGuardian)
+      .all()
+      .filter((row) => !row.active),
+  ).toHaveLength(1)
+  expect(students.list(1, { ...query, pageSize: 1 }).total).toBe(2)
+  expect(students.list(1, { ...query, search: 'ชาย' }).total).toBe(2)
+  expect(students.list(1, { ...query, search: '%' }).total).toBe(0)
+  expect(() =>
+    students.save(1, { id: first.id, expectedUpdatedAt: first.updatedAt, data, guardians: [] }),
+  ).toThrow('ข้อมูลถูกเปลี่ยนแล้ว')
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_student_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() =>
+    students.save(1, {
+      data: { ...data, studentCode: 'FAIL' },
+      guardians: [
+        {
+          data: {
+            firstName: 'ใหม่',
+            lastName: 'ใหม่',
+            phone: '',
+            email: '',
+            address: '',
+            occupation: '',
+          },
+          relationship: 'บิดา',
+          isPrimary: true,
+        },
+      ],
+    }),
+  ).toThrow()
+  expect(connection.db.select().from(student).all()).toHaveLength(2)
+  expect(connection.db.select().from(guardian).all()).toHaveLength(1)
+})
+it('preserves annual enrollment uniqueness and half-open classroom history, including closure', () => {
+  const s = create()
+  const id = enrollments.create(1, {
+    studentId: s.id,
+    academicYearId: yearId,
+    classroomId: roomId,
+    startDate: '2026-05-01',
+  })
+  expect(() =>
+    enrollments.create(1, {
+      studentId: s.id,
+      academicYearId: yearId,
+      classroomId: secondRoom,
+      startDate: '2026-05-01',
+    }),
+  ).toThrow('ลงทะเบียนในปีนี้แล้ว')
+  const original = students.get(1, s.id).enrollments[0]!
+  enrollments.transfer(1, {
+    id,
+    expectedUpdatedAt: original.updatedAt,
+    classroomId: secondRoom,
+    startDate: '2026-05-15',
+    reason: 'ย้ายห้อง',
+  })
+  const current = students.get(1, s.id).enrollments[0]!
+  expect(current.history.map((h) => [h.startDate, h.endDate])).toEqual([
+    ['2026-05-01', '2026-05-15'],
+    ['2026-05-15', null],
+  ])
+  expect(students.list(1, { ...query, classroomId: roomId }).total).toBe(0)
+  expect(students.list(1, { ...query, classroomId: secondRoom }).items[0]!.classroomName).toBe(
+    'ป.1/2',
+  )
+  expect(() =>
+    enrollments.transfer(1, {
+      id,
+      expectedUpdatedAt: original.updatedAt,
+      classroomId: roomId,
+      startDate: '2026-07-01',
+      reason: 'เก่า',
+    }),
+  ).toThrow('ข้อมูลถูกเปลี่ยนแล้ว')
+  expect(() =>
+    students.save(1, {
+      id: s.id,
+      expectedUpdatedAt: s.updatedAt,
+      data: { ...data, active: false },
+      guardians: [],
+    }),
+  ).toThrow('สิ้นสุดการลงทะเบียน')
+  expect(() =>
+    enrollments.end(1, {
+      id,
+      expectedUpdatedAt: current.updatedAt,
+      endDate: '2026-06-02',
+      status: 'withdrawn',
+      reason: 'future',
+    }),
+  ).toThrow('ล่วงหน้า')
+  enrollments.end(1, {
+    id,
+    expectedUpdatedAt: current.updatedAt,
+    endDate: '2026-06-01',
+    status: 'completed',
+    reason: 'จบปี',
+  })
+  expect(students.get(1, s.id).enrollments[0]!.history[1]!.endDate).toBe('2026-06-01')
+  expect(() =>
+    enrollments.create(1, {
+      studentId: s.id,
+      academicYearId: yearId,
+      classroomId: secondRoom,
+      startDate: '2026-05-01',
+    }),
+  ).toThrow('ลงทะเบียนในปีนี้แล้ว')
+})
+it('checks date boundaries, cross-school/year links, seat reservations and academic archival guards', () => {
+  const first = create(),
+    second = create('STD-002')
+  enrollments.create(1, {
+    studentId: first.id,
+    academicYearId: yearId,
+    classroomId: roomId,
+    startDate: '2026-07-01',
+  })
+  expect(() =>
+    enrollments.create(1, {
+      studentId: second.id,
+      academicYearId: yearId,
+      classroomId: roomId,
+      startDate: '2026-06-01',
+    }),
+  ).toThrow('ห้องเรียนเต็ม')
+  expect(() =>
+    enrollments.create(1, {
+      studentId: second.id,
+      academicYearId: yearId,
+      classroomId: secondRoom,
+      startDate: '2026-04-01',
+    }),
+  ).toThrow()
+  const next = academics.save(1, {
+    kind: 'year',
+    data: {
+      name: '2570',
+      startDate: '2027-05-01',
+      endDate: '2028-04-30',
+      isCurrent: false,
+      active: true,
+    },
+  })
+  expect(() =>
+    enrollments.create(1, {
+      studentId: second.id,
+      academicYearId: next.id,
+      classroomId: secondRoom,
+      startDate: '2027-05-01',
+    }),
+  ).toThrow('ต้องตรงกัน')
+  const room = academics.get(1, 'classroom', { id: roomId })
+  if (room.kind !== 'classroom') throw Error('Expected classroom')
+  expect(() =>
+    academics.save(1, {
+      kind: 'classroom',
+      id: room.id,
+      expectedUpdatedAt: room.updatedAt,
+      data: { ...room.data, active: false },
+    }),
+  ).toThrow('ยังมีนักเรียน')
+  const foreign = randomUUID(),
+    now = new Date().toISOString()
+  connection.db
+    .insert(school)
+    .values({ id: foreign, code: 'OTHER', nameTh: 'อื่น', createdAt: now, updatedAt: now })
+    .run()
+  const gid = randomUUID()
+  connection.db
+    .insert(guardian)
+    .values({
+      id: gid,
+      schoolId: foreign,
+      firstName: 'อื่น',
+      lastName: 'อื่น',
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run()
+  expect(() =>
+    students.save(1, {
+      data: { ...data, studentCode: 'CROSS' },
+      guardians: [{ guardianId: gid, relationship: 'บิดา', isPrimary: true }],
+    }),
+  ).toThrow('ในโรงเรียนนี้')
+  expect(students.list(1, query).total).toBe(2)
+})
+it('calculates peak seats instead of counting every overlapping but nonconcurrent reservation', () => {
+  expect(
+    peakOccupancy(
+      [
+        { startDate: '2026-05-01', endDate: '2026-06-01' },
+        { startDate: '2026-06-01', endDate: '2026-07-01' },
+      ],
+      '2026-05-01',
+      '2026-07-01',
+    ),
+  ).toBe(1)
+})
+it('rolls back both sides of a transfer when audit fails', () => {
+  const s = create()
+  const id = enrollments.create(1, {
+    studentId: s.id,
+    academicYearId: yearId,
+    classroomId: roomId,
+    startDate: '2026-05-01',
+  })
+  const before = students.get(1, s.id).enrollments[0]!
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_transfer_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() =>
+    enrollments.transfer(1, {
+      id,
+      expectedUpdatedAt: before.updatedAt,
+      classroomId: secondRoom,
+      startDate: '2026-06-01',
+      reason: 'ย้าย',
+    }),
+  ).toThrow()
+  expect(students.get(1, s.id).enrollments[0]).toEqual(before)
+})
+it('filters assigned teacher lists and direct IDs while denying writes and guardian enumeration', async () => {
+  const teacher = academics.save(1, {
+    kind: 'employee',
+    data: {
+      employeeCode: 'T1',
+      prefix: '',
+      firstName: 'ครู',
+      lastName: 'ตัวอย่าง',
+      firstNameEn: '',
+      lastNameEn: '',
+      phone: '',
+      email: '',
+      position: '',
+      department: '',
+      hireDate: null,
+      status: 'active',
+      active: true,
+      teachingRoles: ['teacher', 'homeroom_teacher'],
+    },
+  })
+  const room = academics.get(1, 'classroom', { id: roomId })
+  if (room.kind !== 'classroom') throw Error('Expected classroom')
+  academics.save(1, {
+    kind: 'classroom',
+    id: room.id,
+    expectedUpdatedAt: room.updatedAt,
+    data: { ...room.data, homeroomTeacherId: teacher.id },
+  })
+  const first = create(),
+    second = create('STD-002')
+  enrollments.create(1, {
+    studentId: first.id,
+    academicYearId: yearId,
+    classroomId: roomId,
+    startDate: '2026-05-01',
+  })
+  enrollments.create(1, {
+    studentId: second.id,
+    academicYearId: yearId,
+    classroomId: secondRoom,
+    startDate: '2026-05-01',
+  })
+  const role = new RoleService(connection.db, auth)
+    .list(1)
+    .find((r) => r.code === 'homeroom_teacher')!
+  await new UserService(connection.db, auth).create(1, {
+    username: 'teacher.student',
+    password: 'teacher secure password',
+    email: '',
+    employeeId: teacher.id,
+    roleIds: [role.id],
+  })
+  await auth.login(2, { username: 'teacher.student', password: 'teacher secure password' })
+  expect(students.list(2, query).items.map((s) => s.id)).toEqual([first.id])
+  expect(students.get(2, first.id).id).toBe(first.id)
+  expect(() => students.get(2, second.id)).toThrow('สิทธิ์เข้าถึง')
+  expect(() => students.save(2, { data, guardians: [] })).toThrow('ไม่มีสิทธิ์')
+  expect(() => students.guardianReferences(2, query)).toThrow('ไม่มีสิทธิ์')
+})

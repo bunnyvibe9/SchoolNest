@@ -13,6 +13,8 @@ import { registerIpc } from './ipc/register'
 import { SchoolService } from './services/school.service'
 import { UserService } from './services/user.service'
 import { RoleService } from './services/role.service'
+import { StudentService } from './services/student.service'
+import { EnrollmentService } from './services/enrollment.service'
 import { AcademicService } from './services/academic.service'
 
 app.setName('School Manager')
@@ -55,6 +57,8 @@ if (!app.requestSingleInstanceLock()) {
         const services = {
           auth,
           academics: new AcademicService(database.db, auth),
+          students: new StudentService(database.db, auth),
+          enrollments: new EnrollmentService(database.db, auth),
           school: new SchoolService(database.db, auth),
           users: new UserService(database.db, auth),
           roles: new RoleService(database.db, auth),

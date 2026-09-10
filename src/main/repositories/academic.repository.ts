@@ -1,4 +1,4 @@
-import { and, count, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import type { SchoolDatabase } from '../database/database'
 import { academicYear, semester } from '../database/schema/academic'
@@ -10,11 +10,7 @@ import { role } from '../database/schema/auth'
 import type { AcademicKind, AcademicListInput, AcademicData } from '../../shared/schemas/academic'
 import { assignedAcademicFilter } from './academic-scope'
 
-function search(columns: AnySQLiteColumn[], input: string): SQL | undefined {
-  if (!input) return undefined
-  const pattern = `%${input.replace(/[\\%_]/g, '\\$&')}%`
-  return or(...columns.map((column) => sql`${column} LIKE ${pattern} ESCAPE '\\'`))
-}
+import { search } from './search'
 export class AcademicRepository {
   constructor(private readonly db: SchoolDatabase) {}
   list(

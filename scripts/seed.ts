@@ -6,6 +6,9 @@ import { SetupService } from '../src/main/services/setup.service'
 import { AuthRepository } from '../src/main/repositories/auth.repository'
 import { AuthService } from '../src/main/services/auth.service'
 import { AcademicService } from '../src/main/services/academic.service'
+import { StudentService } from '../src/main/services/student.service'
+import { EnrollmentService } from '../src/main/services/enrollment.service'
+import { seedStudents } from './seed-students'
 import { seedAcademics } from './seed-academics'
 async function main() {
   const filename = resolve('.local/demo/school.db')
@@ -34,9 +37,18 @@ async function main() {
     })
     const auth = new AuthService(new AuthRepository(database.db))
     await auth.login(1, { username: 'demo.admin', password })
-    database.db.transaction(() => seedAcademics(new AcademicService(database.db, auth), 1))
+    database.db.transaction(() => {
+      const academics = new AcademicService(database.db, auth)
+      seedAcademics(academics, 1)
+      seedStudents(
+        academics,
+        new StudentService(database.db, auth),
+        new EnrollmentService(database.db, auth),
+        1,
+      )
+    })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses. Student and operational demo data follow their modules.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses. Also seeded 30 students, 15 shared guardians and annual enrollments. Operational demo data follows later modules.`,
     )
   } finally {
     database.close()

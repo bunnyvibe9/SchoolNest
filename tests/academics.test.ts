@@ -16,6 +16,9 @@ import { employeeRole } from '../src/main/database/schema/employee'
 import { courseTeacher } from '../src/main/database/schema/teaching'
 import { gradingSchemeItem } from '../src/main/database/schema/grade'
 import { setupInput } from './fixtures'
+import { seedStudents } from '../scripts/seed-students'
+import { StudentService } from '../src/main/services/student.service'
+import { EnrollmentService } from '../src/main/services/enrollment.service'
 import { seedAcademics } from '../scripts/seed-academics'
 import type { AcademicData } from '../src/shared/schemas/academic'
 let folder: string,
@@ -68,6 +71,12 @@ it('seeds connected academic demo data atomically and supports Thai course searc
   const math = service.list(1, 'course', { ...query, search: 'คณิตศาสตร์' })
   expect(math.total).toBe(3)
   expect(math.items[0]?.label).toBe('คณิตศาสตร์')
+  const students = new StudentService(connection.db, auth)
+  connection.db.transaction(() =>
+    seedStudents(service, students, new EnrollmentService(connection.db, auth), 1),
+  )
+  expect(students.list(1, query).total).toBe(30)
+  expect(students.guardianReferences(1, query).total).toBe(15)
   expect(connection.sqlite.pragma('foreign_key_check')).toEqual([])
 })
 it('invalidates stale calendar versions even when current flags switch within one millisecond', () => {

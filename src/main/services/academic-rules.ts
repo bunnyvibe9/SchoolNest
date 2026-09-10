@@ -1,4 +1,6 @@
 import { AppError } from '../utils/errors'
+import { EnrollmentRepository } from '../repositories/enrollment.repository'
+import { nextDate, peakOccupancy, schoolDate } from './enrollment-rules'
 import { AcademicRepository } from '../repositories/academic.repository'
 import type { SchoolDatabase } from '../database/database'
 import type { SaveAcademicInput } from '../../shared/schemas/academic'
@@ -33,6 +35,17 @@ export function saveCalendar(
   assertRule(!data.isCurrent || data.active, 'ปีหรือภาคเรียนปัจจุบันต้องเปิดใช้งาน')
   if (input.kind === 'year') {
     const children = exists ? r.terms(id) : []
+    const enrollmentRows = new EnrollmentRepository(context.db).yearHistory(id)
+    assertRule(
+      enrollmentRows.every(
+        (row) =>
+          row.startDate >= data.startDate &&
+          (row.endDate
+            ? row.endDate <= nextDate(data.endDate)
+            : data.endDate >= (r.year(id)?.endDate ?? data.endDate)),
+      ),
+      'ช่วงปีต้องครอบคลุมประวัติการลงทะเบียนเดิม',
+    )
     assertRule(
       children.every((term) => term.startDate >= data.startDate && term.endDate <= data.endDate),
       'ช่วงปีการศึกษาต้องครอบคลุมภาคเรียนเดิมทั้งหมด',
@@ -87,7 +100,24 @@ export function saveCatalog(
     r.saveSubject(id, schoolId, input.data, now, exists)
   } else {
     const room = input.data
-    owned(r.year(room.academicYearId), schoolId, room.active)
+    const year = owned(r.year(room.academicYearId), schoolId, room.active)
+    const intervals = new EnrollmentRepository(context.db)
+      .intervals(id)
+      .map((row) => ({ startDate: row.startDate, endDate: row.endDate ?? nextDate(row.yearEnd) }))
+    assertRule(
+      peakOccupancy(intervals, schoolDate(), nextDate(year.endDate)) <= room.capacity,
+      'ความจุน้อยกว่าจำนวนนักเรียนที่ลงทะเบียน',
+    )
+    if (!room.active)
+      assertRule(
+        !intervals.some((row) => row.endDate > schoolDate()),
+        'ยังมีนักเรียนในห้องเรียนนี้',
+      )
+    if (exists && intervals.length)
+      assertRule(
+        r.room(id)?.gradeLevelId === room.gradeLevelId,
+        'ไม่สามารถเปลี่ยนระดับชั้นของห้องที่มีประวัตินักเรียน',
+      )
     owned(r.level(room.gradeLevelId), schoolId, room.active)
     if (room.homeroomTeacherId) {
       const teacher = owned(r.employee(room.homeroomTeacherId), schoolId, room.active)
