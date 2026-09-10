@@ -1,3 +1,4 @@
+import { nextVersion } from './version'
 import { and, count, eq, inArray, like, sql } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { appUser, role, rolePermission, userRole } from '../database/schema/auth'
@@ -14,6 +15,8 @@ export class UserRepository {
   private fields = {
     id: appUser.id,
     employeeId: userProfile.employeeId,
+    studentId: userProfile.studentId,
+    guardianId: userProfile.guardianId,
     username: appUser.username,
     email: appUser.email,
     active: appUser.active,
@@ -115,7 +118,7 @@ export class UserRepository {
       .set({
         email: input.email || null,
         active: input.active,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nextVersion(appUser.updatedAt),
       })
       .where(eq(appUser.id, input.id))
       .run()
@@ -132,7 +135,7 @@ export class UserRepository {
   resetPassword(id: string, passwordHash: string) {
     this.db
       .update(appUser)
-      .set({ passwordHash, updatedAt: new Date().toISOString() })
+      .set({ passwordHash, updatedAt: nextVersion(appUser.updatedAt) })
       .where(eq(appUser.id, id))
       .run()
   }

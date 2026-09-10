@@ -62,6 +62,7 @@ export const schoolApi: SchoolApi = {
     update: (data) => ipcRenderer.invoke('school:update', data),
   },
   users: {
+    profileReferences: (data) => ipcRenderer.invoke('user:profile-references', data),
     findAll: (data) => ipcRenderer.invoke('user:list', data),
     create: (data) => ipcRenderer.invoke('user:create', data),
     update: (data) => ipcRenderer.invoke('user:update', data),

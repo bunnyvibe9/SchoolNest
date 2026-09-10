@@ -5,6 +5,7 @@
   import FormControl from '../ui/FormControl.svelte'
   import Button from '../ui/Button.svelte'
   import Checkbox from '../ui/Checkbox.svelte'
+  import AccountProfilePicker from './AccountProfilePicker.svelte'
   import AcademicPicker from './AcademicPicker.svelte'
   import { unwrap, message } from '../../utils/result'
   import { dirty } from '../../stores/navigation'
@@ -16,6 +17,8 @@
   let username = $state(''),
     email = $state(''),
     employeeId = $state(''),
+    identityId = $state(''),
+    identityKind = $state<'employee' | 'student' | 'guardian'>('employee'),
     password = $state(''),
     active = $state(true),
     selected = $state<string[]>([]),
@@ -25,6 +28,8 @@
     username = existing?.username ?? ''
     email = existing?.email ?? ''
     employeeId = existing?.employeeId ?? ''
+    identityKind = existing?.studentId ? 'student' : existing?.guardianId ? 'guardian' : 'employee'
+    identityId = existing?.studentId ?? existing?.guardianId ?? ''
     active = existing?.active ?? true
     selected = existing?.roleIds ?? []
   })
@@ -40,7 +45,9 @@
             email,
             active,
             roleIds: selected,
-            employeeId: employeeId || null,
+            employeeId: identityKind === 'employee' ? employeeId || null : null,
+            studentId: identityKind === 'student' ? identityId || null : null,
+            guardianId: identityKind === 'guardian' ? identityId || null : null,
             expectedUpdatedAt: existing.updatedAt,
           }),
         )
@@ -51,7 +58,9 @@
             email,
             password,
             roleIds: selected,
-            employeeId: employeeId || null,
+            employeeId: identityKind === 'employee' ? employeeId || null : null,
+            studentId: identityKind === 'student' ? identityId || null : null,
+            guardianId: identityKind === 'guardian' ? identityId || null : null,
           }),
         )
       password = ''
@@ -96,19 +105,49 @@
         bind:value={password}
       /></FormControl
     >{:else}<Checkbox label="เปิดใช้งานบัญชี" disabled={pending} bind:checked={active} />{/if}
-  <FormControl id="profile-employee" label="ประวัติบุคลากร (สำหรับบัญชีครู)"
-    ><AcademicPicker
-      kind="employee"
-      id="profile-employee"
-      label="ประวัติบุคลากร"
-      value={employeeId}
+  <FormControl id="profile-kind" label="ประเภทประวัติ"
+    ><select
+      class="control"
+      id="profile-kind"
+      bind:value={identityKind}
       disabled={pending}
-      onchange={(id) => {
-        employeeId = id
+      onchange={() => {
+        identityId = ''
+        employeeId = ''
         dirty.set(true)
       }}
-    /></FormControl
+      ><option value="employee">บุคลากร</option><option value="student">นักเรียน</option><option
+        value="guardian">ผู้ปกครอง</option
+      ></select
+    ></FormControl
   >
+  {#if identityKind === 'employee'}
+    <FormControl id="profile-employee" label="ประวัติบุคลากร (สำหรับบัญชีครู)"
+      ><AcademicPicker
+        kind="employee"
+        id="profile-employee"
+        label="ประวัติบุคลากร"
+        value={employeeId}
+        disabled={pending}
+        onchange={(id) => {
+          employeeId = id
+          dirty.set(true)
+        }}
+      /></FormControl
+    >
+  {:else}{#key identityKind}<AccountProfilePicker
+        kind={identityKind}
+        value={identityId}
+        disabled={pending}
+        onchange={(id) => {
+          identityId = id
+          dirty.set(true)
+        }}
+      />{/key}{/if}
+  <p class="muted">
+    ผูกประวัติได้ไม่เกินหนึ่งประเภท บทบาท student / parent
+    ไม่มีสิทธิ์เริ่มต้นและไม่มีพอร์ทัลในรุ่นนี้
+  </p>
   <fieldset disabled={pending}>
     <legend>บทบาท</legend>
     <div class="role-options">

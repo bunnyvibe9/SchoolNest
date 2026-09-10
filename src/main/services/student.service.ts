@@ -131,6 +131,11 @@ export class StudentService {
           'วันรับเข้าต้องไม่ก่อนวันเกิด',
         )
         if (previous) {
+          if (!input.data.active || input.data.status !== 'studying')
+            assertRule(
+              !new ProfileRepository(db).activeStudentAccounts(previous.id).length,
+              'กรุณาปิดบัญชีที่ผูกกับนักเรียนนี้ก่อน',
+            )
           const enrollments = new EnrollmentRepository(db).forStudent(previous.id)
           if (!input.data.active || input.data.status !== 'studying')
             assertRule(

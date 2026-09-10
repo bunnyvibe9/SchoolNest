@@ -16,6 +16,8 @@ export interface Page<T> {
 export const userCreateSchema = z.strictObject({
   username: usernameSchema,
   employeeId: z.uuid().nullable().optional(),
+  studentId: z.uuid().nullable().optional(),
+  guardianId: z.uuid().nullable().optional(),
   email: z.union([z.email(), z.literal('')]),
   password: passwordSchema,
   roleIds: z
@@ -26,6 +28,8 @@ export const userCreateSchema = z.strictObject({
 export const userUpdateSchema = z.strictObject({
   id: z.uuid(),
   employeeId: z.uuid().nullable().optional(),
+  studentId: z.uuid().nullable().optional(),
+  guardianId: z.uuid().nullable().optional(),
   email: z.union([z.email(), z.literal('')]),
   active: z.boolean(),
   roleIds: z
@@ -58,6 +62,8 @@ export type RoleSaveInput = z.infer<typeof roleSaveSchema>
 export interface UserSummary {
   id: string
   employeeId: string | null
+  studentId: string | null
+  guardianId: string | null
   username: string
   email: string | null
   active: boolean
@@ -72,3 +78,20 @@ export interface RoleDetails {
   updatedAt: string
   grants: { code: PermissionCode; scope: Scope }[]
 }
+
+export const profileIdsSchema = z
+  .strictObject({
+    employeeId: z.uuid().nullable(),
+    studentId: z.uuid().nullable(),
+    guardianId: z.uuid().nullable(),
+  })
+  .refine(
+    (value) => [value.employeeId, value.studentId, value.guardianId].filter(Boolean).length <= 1,
+    'บัญชีหนึ่งผูกประวัติได้ไม่เกินหนึ่งประเภท',
+  )
+export type ProfileIds = z.infer<typeof profileIdsSchema>
+export const profileReferenceSchema = listSchema.extend({
+  kind: z.enum(['student', 'guardian']),
+  id: z.uuid().optional(),
+})
+export type ProfileReferenceInput = z.infer<typeof profileReferenceSchema>

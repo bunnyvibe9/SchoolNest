@@ -15,6 +15,7 @@ import type {
   ListInput,
   Page,
   UserSummary,
+  ProfileReferenceInput,
   UserCreateInput,
   UserUpdateInput,
   RoleDetails,
@@ -74,6 +75,9 @@ export interface SchoolApi {
     update(data: SchoolUpdateInput): Promise<AppResult<SchoolDetails>>
   }
   users: {
+    profileReferences(
+      query: ProfileReferenceInput,
+    ): Promise<AppResult<Page<{ id: string; label: string }>>>
     findAll(query: ListInput): Promise<AppResult<Page<UserSummary>>>
     create(data: UserCreateInput): Promise<AppResult<UserSummary>>
     update(data: UserUpdateInput): Promise<AppResult<UserSummary>>

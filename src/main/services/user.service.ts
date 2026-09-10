@@ -5,12 +5,18 @@ import { UserRepository } from '../repositories/user.repository'
 import { AuditRepository } from '../repositories/audit.repository'
 import { ProfileRepository } from '../repositories/profile.repository'
 import { AcademicRepository } from '../repositories/academic.repository'
+import { StudentRepository } from '../repositories/student.repository'
+import { schoolDate } from './enrollment-rules'
 import { owned, assertRule } from './academic-rules'
 import { AppError } from '../utils/errors'
 import { hashPassword } from '../utils/password'
 import { permissionCatalog, type PermissionCode } from '../../shared/permissions'
 import {
   listSchema,
+  profileIdsSchema,
+  profileReferenceSchema,
+  type ProfileIds,
+  type ProfileReferenceInput,
   resetPasswordSchema,
   userCreateSchema,
   userUpdateSchema,
@@ -28,20 +34,42 @@ export class UserService {
     const { user } = this.auth.authorize(senderId, 'user.manage')
     return new UserRepository(this.db).list(user.schoolId, listSchema.parse(raw))
   }
+  profileReferences(senderId: number, raw: ProfileReferenceInput) {
+    const { user } = this.auth.authorize(senderId, 'user.manage')
+    return new ProfileRepository(this.db).references(
+      user.schoolId,
+      profileReferenceSchema.parse(raw),
+    )
+  }
   private validateRoles(
     repository: UserRepository,
     senderId: number,
     schoolId: string,
     ids: string[],
-    employeeId: string | null,
+    profile: ProfileIds,
     active = true,
   ) {
     const available = repository.roles(schoolId)
     if (ids.some((id) => !available.some((role) => role.id === id)))
       throw new AppError('VALIDATION_ERROR', 'บทบาทไม่อยู่ในโรงเรียนนี้')
     const requested = available.filter((role) => ids.includes(role.id))
-    if (requested.some((role) => ['student', 'parent'].includes(role.code)))
-      throw new AppError('VALIDATION_ERROR', 'ต้องผูกประวัตินักเรียนหรือผู้ปกครองก่อนใช้บทบาทนี้')
+    const { employeeId, studentId, guardianId } = profileIdsSchema.parse(profile)
+    const students = new StudentRepository(this.db)
+    if (studentId) {
+      const student = students.find(studentId, schoolId, schoolDate())
+      assertRule(!!student, 'ไม่พบประวัตินักเรียนในโรงเรียนนี้')
+      if (active)
+        assertRule(
+          student.active && student.status === 'studying',
+          'ประวัตินักเรียนไม่ได้เปิดใช้งานหรือไม่ได้กำลังศึกษา',
+        )
+    }
+    if (guardianId)
+      assertRule(!!students.guardian(guardianId, schoolId), 'ไม่พบประวัติผู้ปกครองในโรงเรียนนี้')
+    if (requested.some((role) => role.code === 'student'))
+      assertRule(!!studentId, 'บัญชีนักเรียนต้องผูกประวัตินักเรียน')
+    if (requested.some((role) => role.code === 'parent'))
+      assertRule(!!guardianId, 'บัญชีผู้ปกครองต้องผูกประวัติผู้ปกครอง')
     const academic = new AcademicRepository(this.db)
     if (employeeId) {
       const employee = owned(academic.employee(employeeId), schoolId, active)
@@ -75,22 +103,21 @@ export class UserService {
     return this.db.transaction(
       (tx) => {
         const repository = new UserRepository(tx)
-        this.validateRoles(
-          repository,
-          senderId,
-          user.schoolId,
-          input.roleIds,
-          input.employeeId ?? null,
-        )
+        const profile = profileIdsSchema.parse({
+          employeeId: input.employeeId ?? null,
+          studentId: input.studentId ?? null,
+          guardianId: input.guardianId ?? null,
+        })
+        this.validateRoles(repository, senderId, user.schoolId, input.roleIds, profile)
         if (repository.usernameExists(input.username))
           throw new AppError('CONFLICT', 'ชื่อผู้ใช้นี้ถูกใช้งานแล้ว')
         const id = randomUUID()
         repository.create(id, user.schoolId, input, hash)
-        new ProfileRepository(tx).setEmployee(id, input.employeeId ?? null)
+        new ProfileRepository(tx).set(id, profile)
         new AuditRepository(tx).append(user.id, 'user.create', 'app_user', id, null, {
           username: input.username,
           roleIds: input.roleIds,
-          employeeId: input.employeeId ?? null,
+          ...profile,
         })
         return repository.find(user.schoolId, id)!
       },
@@ -113,12 +140,17 @@ export class UserService {
           .find((role) => role.code === 'super_admin')!
         if (previous.roleIds.includes(superRole.id))
           this.auth.authorize(senderId, 'security.manage')
+        const profile = profileIdsSchema.parse({
+          employeeId: input.employeeId === undefined ? previous.employeeId : input.employeeId,
+          studentId: input.studentId === undefined ? previous.studentId : input.studentId,
+          guardianId: input.guardianId === undefined ? previous.guardianId : input.guardianId,
+        })
         this.validateRoles(
           repository,
           senderId,
           user.schoolId,
           input.roleIds,
-          input.employeeId === undefined ? previous.employeeId : input.employeeId,
+          profile,
           input.active,
         )
         if (
@@ -129,18 +161,23 @@ export class UserService {
         )
           throw new AppError('CONFLICT', 'ต้องมีผู้ดูแลระบบสูงสุดที่ใช้งานได้อย่างน้อยหนึ่งคน')
         repository.update(input)
-        if (input.employeeId !== undefined)
-          new ProfileRepository(tx).setEmployee(input.id, input.employeeId)
+        new ProfileRepository(tx).set(input.id, profile)
         new AuditRepository(tx).append(
           user.id,
           'user.update',
           'app_user',
           input.id,
-          { active: previous.active, roleIds: previous.roleIds, employeeId: previous.employeeId },
+          {
+            active: previous.active,
+            roleIds: previous.roleIds,
+            employeeId: previous.employeeId,
+            studentId: previous.studentId,
+            guardianId: previous.guardianId,
+          },
           {
             active: input.active,
             roleIds: input.roleIds,
-            employeeId: input.employeeId === undefined ? previous.employeeId : input.employeeId,
+            ...profile,
           },
         )
         return repository.find(user.schoolId, input.id)!

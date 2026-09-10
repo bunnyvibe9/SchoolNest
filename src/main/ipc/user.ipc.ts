@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   listSchema,
+  profileReferenceSchema,
   userCreateSchema,
   userUpdateSchema,
   resetPasswordSchema,
@@ -10,6 +11,9 @@ import type { UserService } from '../services/user.service'
 import type { RoleService } from '../services/role.service'
 import type { IpcRegistrar } from './register'
 export function registerUserIpc(handle: IpcRegistrar, users: UserService, roles: RoleService) {
+  handle('user:profile-references', profileReferenceSchema, (input, senderId) =>
+    users.profileReferences(senderId, input),
+  )
   handle('user:list', listSchema, (input, senderId) => users.list(senderId, input))
   handle('user:create', userCreateSchema, (input, senderId) => users.create(senderId, input))
   handle('user:update', userUpdateSchema, (input, senderId) => users.update(senderId, input))

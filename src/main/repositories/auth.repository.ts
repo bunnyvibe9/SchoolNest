@@ -1,3 +1,4 @@
+import { nextVersion } from './version'
 import { eq, sql } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { appUser, rolePermission, userRole } from '../database/schema/auth'
@@ -26,7 +27,7 @@ export class AuthRepository {
     const now = new Date().toISOString()
     this.db
       .update(appUser)
-      .set({ lastLoginAt: now, updatedAt: now })
+      .set({ lastLoginAt: now, updatedAt: nextVersion(appUser.updatedAt) })
       .where(eq(appUser.id, id))
       .run()
   }
