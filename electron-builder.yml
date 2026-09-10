@@ -1,0 +1,24 @@
+appId: th.schoolmanager.desktop
+productName: School Manager
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: src/main/database/migrations
+    to: migrations
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+npmRebuild: true
+publish: null

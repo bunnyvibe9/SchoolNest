@@ -1,0 +1,77 @@
+# School Manager
+
+Local-first school administration desktop app. Thai-first MONO interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
+
+> Work in progress, not a production release. Implemented: secured desktop foundation, MONO components, migrated database, atomic first-run school setup, login/logout and in-memory permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
+
+## Requirements
+
+- Node.js 22.12–22.x (tested on 22.23.1)
+- Yarn; this repository includes Yarn 4.9.4 and redirects Yarn Classic automatically
+- Native build fallback: Python 3 and C++ build tools (Visual Studio Build Tools on Windows; Xcode Command Line Tools on macOS)
+- Windows x64 is the release target; current development checks run on macOS arm64
+
+## Install and development
+
+```bash
+yarn
+yarn dev
+```
+
+The first launch creates a migrated, empty database and opens the setup wizard. Create your own administrator password (12–128 characters), then log in. No default production password exists.
+
+## Checks and build
+
+```bash
+yarn typecheck
+yarn lint
+yarn format:check
+yarn test
+yarn test:e2e
+yarn build
+yarn dist:win
+```
+
+`test` rebuilds the native dependency for Node; `test:e2e` rebuilds for Electron and launches the real built app with isolated temporary userData. If switching runtimes manually, run `yarn native:electron` before launching Electron. Close the running app before dependency rebuilds or migration commands.
+
+`dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
+
+## Database and migrations
+
+Production: `school.db` in Electron's `userData` folder. Development: `.local/development/school.db` (also the development `userData`). Tests use temporary directories. UUIDs are application-generated v4 TEXT; timestamps are UTC ISO 8601; school business dates are Gregorian `YYYY-MM-DD`.
+
+Every connection enables foreign keys, WAL, a 5000ms busy timeout and NORMAL synchronous mode. There is one writer/application instance; do not place this database on a network share.
+
+```bash
+yarn db:generate
+yarn db:migrate
+```
+
+Edit Drizzle schema, generate and review SQL, then commit both SQL and metadata. Migrations live only in `src/main/database/migrations`. No runtime `CREATE TABLE` or schema push. Startup applies committed migrations; a pending migration on an existing database first creates a verified online backup. Startup refuses a database with a newer migration timestamp.
+
+`db:migrate` targets development only. `yarn db:seed` currently creates a synthetic setup-only school in `.local/demo`, refuses an initialized database and prints a random one-time development password. Full academic/student demo data remains pending; this command never seeds production.
+
+## Architecture and structure
+
+```text
+src/main/       Electron lifecycle, protocol, database, repositories, services, IPC
+src/preload/    Fixed-channel contextBridge API, no generic invoke
+src/renderer/  Svelte pages and reusable MONO controls; no Node imports
+src/shared/    Zod input schemas, permission catalog and serializable DTOs
+scripts/       Development migrations, seed and native build tools
+tests/         Temporary-SQLite integration tests and Electron E2E
+```
+
+IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt. Account credentials, request payloads and personal data are excluded from technical logs.
+
+Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [MONO](https://github.com/layogtima/mono) is visual inspiration only, not copied code.
+
+## Backup and recovery
+
+Pre-migration snapshots use SQLite's online backup API, not a live filesystem copy. Automatic/manual backup settings UI, retention and restore workflow are still pending. Never copy only a live WAL database file. Preserve the database and its WAL/SHM files when investigating a failure; contact the administrator rather than deleting them.
+
+The database and snapshots are **not encrypted**. Protect the OS account and backup directory, and use BitLocker/FileVault. A local login cannot defend against someone with filesystem or administrator access. Technical logs rotate in `userData/logs`.
+
+## Design
+
+See [PRODUCT.md](PRODUCT.md) for product decisions and [DESIGN.md](DESIGN.md) for visual tokens. Desktop minimum is 1280×720; keyboard focus, native controls, Thai-readable sans type, square borders and grayscale are intentional.

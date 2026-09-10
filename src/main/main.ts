@@ -1,0 +1,104 @@
+import { app, BrowserWindow, dialog, protocol } from 'electron'
+import { join, resolve } from 'node:path'
+import { openDatabase } from './database/database'
+import { backupBeforeMigration } from './database/prepare'
+import { registerAppProtocol, secureWindow, windowSecurity } from './security'
+import { createLogger } from './utils/logger'
+import { AuthRepository } from './repositories/auth.repository'
+import { SystemRepository } from './repositories/system.repository'
+import { SystemService } from './services/system.service'
+import { AuthService } from './services/auth.service'
+import { SetupService } from './services/setup.service'
+import { registerIpc } from './ipc/register'
+
+app.setName('School Manager')
+// Explicit test directory is accepted only in unpackaged builds, never through renderer input.
+if (!app.isPackaged)
+  app.setPath(
+    'userData',
+    process.env.SCHOOL_TEST_USER_DATA
+      ? resolve(process.env.SCHOOL_TEST_USER_DATA)
+      : resolve('.local/development'),
+  )
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+])
+
+let database: ReturnType<typeof openDatabase> | undefined
+let window: BrowserWindow | undefined
+let cleanupIpc: (() => void) | undefined
+let auth: AuthService | undefined
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+  })
+  app
+    .whenReady()
+    .then(async () => {
+      const log = createLogger(join(app.getPath('userData'), 'logs'))
+      try {
+        const filename = join(app.getPath('userData'), 'school.db')
+        const migrations = app.isPackaged
+          ? join(process.resourcesPath, 'migrations')
+          : resolve('src/main/database/migrations')
+        await backupBeforeMigration(filename, migrations, join(app.getPath('userData'), 'backups'))
+        database = openDatabase(filename, migrations)
+        auth = new AuthService(new AuthRepository(database.db))
+        const services = {
+          auth,
+          setup: new SetupService(database.db),
+          system: new SystemService(new SystemRepository(database.db), app.getVersion()),
+        }
+        const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
+        const origin = devUrl ? new URL(devUrl).origin : 'app://school'
+        if (!devUrl) registerAppProtocol(join(__dirname, '../renderer'))
+        window = new BrowserWindow({
+          width: 1440,
+          height: 900,
+          minWidth: 1280,
+          minHeight: 720,
+          show: false,
+          backgroundColor: '#ffffff',
+          title: 'School Manager',
+          autoHideMenuBar: true,
+          webPreferences: {
+            ...windowSecurity,
+            preload: join(__dirname, '../preload/index.cjs'),
+            devTools: !app.isPackaged,
+          },
+        })
+        secureWindow(window)
+        cleanupIpc = registerIpc(window, origin, services, log)
+        window.once('ready-to-show', () => window?.show())
+        window.webContents.on('render-process-gone', () => {
+          auth?.clear()
+          log('renderer-exited')
+        })
+        window.on('closed', () => {
+          auth?.clear()
+          cleanupIpc?.()
+          window = undefined
+        })
+        await window.loadURL(devUrl ?? 'app://school/index.html')
+        log('application-ready')
+      } catch (error) {
+        log('startup-failed', error)
+        dialog.showErrorBox(
+          'ไม่สามารถเปิด School Manager',
+          'ฐานข้อมูลหรือไฟล์แอปไม่พร้อมใช้งาน ข้อมูลเดิมไม่ได้ถูกลบ กรุณาติดต่อผู้ดูแลและตรวจสอบ logs ก่อนลองอีกครั้ง',
+        )
+        app.quit()
+      }
+    })
+    .catch(() => app.quit())
+  app.on('window-all-closed', () => app.quit())
+  app.on('before-quit', () => {
+    auth?.clear()
+    cleanupIpc?.()
+    if (database?.sqlite.open) database.close()
+  })
+}

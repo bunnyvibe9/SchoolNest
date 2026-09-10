@@ -1,0 +1,65 @@
+import { ipcMain, type BrowserWindow } from 'electron'
+import { z } from 'zod'
+import { loginSchema, setupSchema } from '../../shared/schemas/setup'
+import type { AppResult } from '../../shared/types/result'
+import { AuthService } from '../services/auth.service'
+import { SetupService } from '../services/setup.service'
+import { SystemService } from '../services/system.service'
+import { AppError, publicError } from '../utils/errors'
+
+export function trustedFrame(url: string, expectedOrigin: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return (
+      `${parsed.protocol}//${parsed.host}` === expectedOrigin &&
+      parsed.username === '' &&
+      parsed.password === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+export function registerIpc(
+  window: BrowserWindow,
+  origin: string,
+  services: { auth: AuthService; setup: SetupService; system: SystemService },
+  log: (event: string, error?: unknown) => void,
+) {
+  const channels: string[] = []
+  function handle<S extends z.ZodType, T>(
+    channel: string,
+    schema: S,
+    operation: (payload: z.output<S>, senderId: number) => T | Promise<T>,
+  ) {
+    channels.push(channel)
+    ipcMain.handle(channel, async (event, payload: unknown): Promise<AppResult<T>> => {
+      try {
+        if (
+          event.sender !== window.webContents ||
+          !event.senderFrame ||
+          event.senderFrame !== event.sender.mainFrame ||
+          !trustedFrame(event.senderFrame.url, origin)
+        )
+          throw new AppError('FORBIDDEN', 'ไม่อนุญาตให้เข้าถึงระบบ')
+        const data = await operation(schema.parse(payload), event.sender.id)
+        return { success: true, data }
+      } catch (error) {
+        log(channel, error)
+        return publicError(error)
+      }
+    })
+  }
+  handle('system:status', z.undefined(), () => services.system.status())
+  handle('setup:complete', setupSchema, async (payload) => {
+    await services.setup.complete(payload)
+    return null
+  })
+  handle('auth:login', loginSchema, (payload, senderId) => services.auth.login(senderId, payload))
+  handle('auth:current', z.undefined(), (_, senderId) => services.auth.current(senderId))
+  handle('auth:logout', z.undefined(), (_, senderId) => {
+    services.auth.logout(senderId)
+    return null
+  })
+  return () => channels.forEach((channel) => ipcMain.removeHandler(channel))
+}
