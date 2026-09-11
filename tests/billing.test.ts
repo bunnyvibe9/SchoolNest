@@ -1,3 +1,4 @@
+import { invoiceDraft } from '../src/main/database/schema/invoice-draft'
 import { PaymentService } from '../src/main/services/payment.service'
 import {
   payment,
@@ -293,6 +294,18 @@ it('denies anonymous and assigned-only billing access and does not turn read per
   expect(() => payments.get(3, posted.id)).toThrow()
   expect(() => payments.create(3, input)).toThrow()
   expect(() => payments.get(99, posted.id)).toThrow()
+  const saved = service.saveDraft(1, { data: draft() })
+  expect(service.getDraft(2, saved.id)).toEqual(saved)
+  expect(() =>
+    service.saveDraft(2, { data: saved.data, expectedUpdatedAt: saved.updatedAt }),
+  ).toThrow()
+  expect(() =>
+    service.cancelDraft(2, { id: saved.id, expectedUpdatedAt: saved.updatedAt, reason: 'denied' }),
+  ).toThrow()
+  expect(() => service.drafts(3, query)).toThrow()
+  expect(() => service.getDraft(3, saved.id)).toThrow()
+  expect(() => service.saveDraft(3, { data: draft() })).toThrow()
+  expect(() => service.getDraft(99, saved.id)).toThrow()
 })
 it('seeds invoices and fee types atomically through validated services', () => {
   const students = new StudentService(connection.db, auth)
@@ -311,8 +324,12 @@ it('seeds invoices and fee types atomically through validated services', () => {
   expect(connection.db.transaction(() => seedInvoices(service, 1))).toEqual({
     invoices: 30,
     cancelledInvoices: 3,
+    drafts: 3,
+    cancelledDrafts: 1,
   })
   expect(service.list(1, { ...query, status: 'cancelled' }).total).toBe(3)
+  expect(service.drafts(1, { ...query, status: 'draft' }).total).toBe(2)
+  expect(service.drafts(1, { ...query, status: 'cancelled' }).total).toBe(1)
   expect(service.list(1, { ...query, studentId }).items[0]!.total).toBe('3600.00')
   const payments = new PaymentService(connection.db, auth)
   connection.sqlite.exec(
@@ -532,6 +549,41 @@ it('rejects foreign-school students, fees and invoices without leaking them in l
       reason: 'denied',
     }),
   ).toThrow('ไม่พบ')
+  const saved = service.saveDraft(1, { data: draft() }),
+    foreignDraft = randomUUID()
+  connection.db
+    .insert(invoiceDraft)
+    .values({
+      ...connection.db.select().from(invoiceDraft).get()!,
+      id: foreignDraft,
+      schoolId: otherSchool,
+      studentId: otherStudent,
+      data: { ...saved.data, requestId: foreignDraft, studentId: otherStudent },
+    })
+    .run()
+  expect(service.drafts(1, query).total).toBe(1)
+  expect(() => service.getDraft(1, foreignDraft)).toThrow('ไม่พบ')
+  expect(() =>
+    service.saveDraft(1, {
+      data: { ...saved.data, requestId: foreignDraft },
+      expectedUpdatedAt: saved.updatedAt,
+    }),
+  ).toThrow('ไม่พบ')
+  expect(() =>
+    service.cancelDraft(1, {
+      id: foreignDraft,
+      expectedUpdatedAt: saved.updatedAt,
+      reason: 'denied',
+    }),
+  ).toThrow('ไม่พบ')
+  expect(() => service.saveDraft(1, { data: { ...draft(), studentId: otherStudent } })).toThrow(
+    'ไม่พบ',
+  )
+  expect(() =>
+    service.saveDraft(1, {
+      data: { ...draft(), items: [{ ...draft().items[0]!, feeTypeId: otherFee }] },
+    }),
+  ).toThrow('ไม่พบ')
   expect(connection.sqlite.pragma('foreign_key_check')).toEqual([])
 })
 it('keeps satang exact at the money ceiling and preserves receipt snapshots after student edits', () => {
@@ -587,4 +639,173 @@ it('keeps satang exact at the money ceiling and preserves receipt snapshots afte
       allocations: [{ invoiceId: bill.id, expectedUpdatedAt: last.updatedAt, amount: '0' }],
     }).success,
   ).toBe(false)
+})
+
+it('saves unnumbered drafts, rejects stale or unsaved issuance and links exactly one immutable invoice', () => {
+  connection.db
+    .update(student)
+    .set({ firstName: 'A "B" %_!' })
+    .where(eq(student.id, studentId))
+    .run()
+  const data = draft(),
+    saved = service.saveDraft(1, { data })
+  expect(service.drafts(1, query).total).toBe(1)
+  expect(service.drafts(1, { ...query, search: '"B" %_!' }).total).toBe(1)
+  expect(service.drafts(1, { ...query, search: 'missing' }).total).toBe(0)
+  expect(service.list(1, query).total).toBe(0)
+  expect(connection.db.select().from(invoiceNumberCounter).all()).toHaveLength(0)
+  expect(() => service.saveDraft(1, { data })).toThrow('ถูกเปลี่ยน')
+  const updated = service.saveDraft(1, {
+    data: { ...data, note: 'revised' },
+    expectedUpdatedAt: saved.updatedAt,
+  })
+  expect(updated.updatedAt > saved.updatedAt).toBe(true)
+  const preview = service.preview(1, updated.data),
+    input = {
+      ...updated.data,
+      fingerprint: preview.fingerprint,
+      expectedDraftUpdatedAt: updated.updatedAt,
+    }
+  expect(() => service.issue(1, { ...input, expectedDraftUpdatedAt: undefined })).toThrow(
+    'ถูกเปลี่ยน',
+  )
+  expect(() => service.issue(1, { ...input, expectedDraftUpdatedAt: saved.updatedAt })).toThrow(
+    'ถูกเปลี่ยน',
+  )
+  expect(() => service.issue(1, { ...input, note: 'not saved' })).toThrow('บันทึกการแก้ไข')
+  const issued = service.issue(1, input)
+  expect(issued.number).toBe('INV-2026-000001')
+  expect(service.issue(1, input)).toEqual(issued)
+  expect(service.getDraft(1, saved.id)).toMatchObject({
+    status: 'issued',
+    invoiceId: issued.id,
+    data: updated.data,
+  })
+  expect(() =>
+    service.saveDraft(1, {
+      data: updated.data,
+      expectedUpdatedAt: service.getDraft(1, saved.id).updatedAt,
+    }),
+  ).toThrow('ออกเอกสาร')
+  expect(() =>
+    service.cancelDraft(1, {
+      id: saved.id,
+      expectedUpdatedAt: updated.updatedAt,
+      reason: 'denied',
+    }),
+  ).toThrow('ออกเอกสาร')
+  service.cancel(1, {
+    id: issued.id,
+    expectedUpdatedAt: issued.updatedAt,
+    reason: 'wrong document',
+  })
+  expect(service.issue(1, input).status).toBe('cancelled')
+  expect(service.drafts(1, { ...query, status: 'draft' }).total).toBe(0)
+})
+it('validates draft references and totals, permits planning future dates and preserves cancelled drafts', () => {
+  const data = { ...draft(), issueDate: '2027-01-01', dueDate: '2027-01-31' },
+    saved = service.saveDraft(1, { data })
+  expect(() => service.preview(1, data)).toThrow('ล่วงหน้า')
+  expect(() =>
+    service.issue(1, {
+      ...data,
+      expectedDraftUpdatedAt: saved.updatedAt,
+      fingerprint: '0'.repeat(64),
+    }),
+  ).toThrow('ล่วงหน้า')
+  expect(() => service.saveDraft(1, { data: { ...draft(), discount: '1001' } })).toThrow('ส่วนลด')
+  expect(() => service.saveDraft(1, { data: { ...draft(), studentId: randomUUID() } })).toThrow(
+    'ไม่พบ',
+  )
+  expect(() => service.saveDraft(1, { data: { ...draft(), items: [] } })).toThrow()
+  expect(() =>
+    service.saveDraft(1, {
+      data: { ...draft(), requestId: '00000000-0000-1000-8000-000000000001' },
+    }),
+  ).toThrow()
+  const current = service.saveDraft(1, { data: draft() })
+  service.saveFee(1, {
+    id: fee.id,
+    expectedUpdatedAt: fee.updatedAt,
+    code: fee.code,
+    name: fee.name,
+    defaultAmount: fee.defaultAmount,
+    active: false,
+  })
+  expect(() =>
+    service.issue(1, {
+      ...current.data,
+      expectedDraftUpdatedAt: current.updatedAt,
+      fingerprint: '0'.repeat(64),
+    }),
+  ).toThrow('ปิดใช้งาน')
+  expect(() =>
+    service.cancelDraft(1, {
+      id: current.id,
+      expectedUpdatedAt: '2020-01-01T00:00:00Z',
+      reason: 'stale',
+    }),
+  ).toThrow('ถูกเปลี่ยน')
+  const cancelled = service.cancelDraft(1, {
+    id: saved.id,
+    expectedUpdatedAt: saved.updatedAt,
+    reason: 'เปลี่ยนแผน',
+  })
+  expect(cancelled.data).toEqual(saved.data)
+  expect(service.getDraft(1, saved.id)).toEqual(cancelled)
+  expect(() =>
+    service.issue(1, {
+      ...data,
+      expectedDraftUpdatedAt: cancelled.updatedAt,
+      fingerprint: '0'.repeat(64),
+    }),
+  ).toThrow('ยกเลิก')
+  expect(() => service.saveDraft(1, { data, expectedUpdatedAt: cancelled.updatedAt })).toThrow(
+    'ยกเลิก',
+  )
+  expect(service.list(1, query).total).toBe(0)
+})
+it('rolls draft writes, issuance links and invoice numbering back when any audit fails', () => {
+  const saved = service.saveDraft(1, { data: draft() }),
+    preview = service.preview(1, saved.data)
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_draft_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => service.saveDraft(1, { data: draft() })).toThrow()
+  expect(() =>
+    service.saveDraft(1, {
+      data: { ...saved.data, note: 'rollback' },
+      expectedUpdatedAt: saved.updatedAt,
+    }),
+  ).toThrow()
+  expect(() =>
+    service.cancelDraft(1, {
+      id: saved.id,
+      expectedUpdatedAt: saved.updatedAt,
+      reason: 'rollback',
+    }),
+  ).toThrow()
+  expect(() =>
+    service.issue(1, {
+      ...saved.data,
+      fingerprint: preview.fingerprint,
+      expectedDraftUpdatedAt: saved.updatedAt,
+    }),
+  ).toThrow()
+  expect(service.getDraft(1, saved.id)).toEqual(saved)
+  connection.sqlite.exec('DROP TRIGGER reject_draft_audit')
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_draft_issue BEFORE INSERT ON audit_log WHEN NEW.action='invoice.issue' BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() =>
+    service.issue(1, {
+      ...saved.data,
+      fingerprint: preview.fingerprint,
+      expectedDraftUpdatedAt: saved.updatedAt,
+    }),
+  ).toThrow()
+  expect(service.getDraft(1, saved.id)).toEqual(saved)
+  expect(service.list(1, query).total).toBe(0)
+  expect(connection.db.select().from(invoiceNumberCounter).all()).toHaveLength(0)
+  expect(service.drafts(1, query).total).toBe(1)
 })

@@ -6,6 +6,10 @@ import type {
   PaymentCancelInput,
 } from '../schemas/payment'
 import type {
+  SavedInvoiceDraft,
+  InvoiceDraftSummary,
+  InvoiceDraftListInput,
+  InvoiceDraftSaveInput,
   FeeItem,
   FeeListInput,
   FeeSaveInput,
@@ -104,6 +108,12 @@ export interface SchoolApi {
     cancel(input: PaymentCancelInput): Promise<AppResult<PaymentDetails>>
   }
   billing: {
+    drafts(
+      input: InvoiceDraftListInput,
+    ): Promise<AppResult<{ items: InvoiceDraftSummary[]; total: number }>>
+    getDraft(id: string): Promise<AppResult<SavedInvoiceDraft>>
+    saveDraft(input: InvoiceDraftSaveInput): Promise<AppResult<SavedInvoiceDraft>>
+    cancelDraft(input: InvoiceCancelInput): Promise<AppResult<SavedInvoiceDraft>>
     fees(input: FeeListInput): Promise<AppResult<{ items: FeeItem[]; total: number }>>
     saveFee(input: FeeSaveInput): Promise<AppResult<FeeItem>>
     students(

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { SchoolDatabase } from '../database/database'
 import type { AuthService } from './auth.service'
 import { BillingRepository, invoiceBalance } from '../repositories/billing.repository'
+import { InvoiceDraftRepository } from '../repositories/invoice-draft.repository'
 import { AuditRepository } from '../repositories/audit.repository'
 import { AppError } from '../utils/errors'
 import { assertRule } from './academic-rules'
@@ -10,6 +11,10 @@ import { schoolDate } from './enrollment-rules'
 import { invoiceAmounts } from './invoice-calculation'
 import { listSchema, type ListInput } from '../../shared/schemas/user'
 import {
+  invoiceDraftSaveSchema,
+  invoiceDraftListSchema,
+  type InvoiceDraftSaveInput,
+  type InvoiceDraftListInput,
   feeListSchema,
   feeSaveSchema,
   invoiceDraftSchema,
@@ -115,8 +120,8 @@ export class BillingService {
     z.uuid().parse(id)
     return this.details(new BillingRepository(this.db), user.schoolId, id)
   }
-  private quote(r: BillingRepository, schoolId: string, input: InvoiceDraftInput) {
-    assertRule(input.issueDate <= schoolDate(), 'วันออกใบแจ้งหนี้ต้องไม่เป็นวันล่วงหน้า')
+  private quote(r: BillingRepository, schoolId: string, input: InvoiceDraftInput, saving = false) {
+    assertRule(saving || input.issueDate <= schoolDate(), 'วันออกใบแจ้งหนี้ต้องไม่เป็นวันล่วงหน้า')
     const pupil = r.student(schoolId, input.studentId),
       school = r.school(schoolId)
     if (!pupil || !school) throw new AppError('NOT_FOUND', 'ไม่พบนักเรียนในโรงเรียนนี้')
@@ -155,7 +160,7 @@ export class BillingService {
   }
   issue(sender: number, raw: InvoiceIssueInput) {
     const { user } = this.auth.authorize(sender, 'billing.manage'),
-      { fingerprint, ...input } = invoiceIssueSchema.parse(raw)
+      { fingerprint, expectedDraftUpdatedAt, ...input } = invoiceIssueSchema.parse(raw)
     const requestHash = hash({
       ...input,
       discount: Number(input.discount).toFixed(2),
@@ -176,17 +181,114 @@ export class BillingService {
           )
           return this.details(r, user.schoolId, previous.id)
         }
+        const drafts = new InvoiceDraftRepository(db),
+          saved = drafts.find(user.schoolId, input.requestId)
+        if (saved) {
+          assertRule(saved.status === 'draft', 'ร่างนี้ถูกออกเอกสารหรือยกเลิกแล้ว')
+          assertRule(saved.updatedAt === expectedDraftUpdatedAt, 'ร่างถูกเปลี่ยนแล้ว กรุณาโหลดใหม่')
+          assertRule(hash(saved.data) === hash(input), 'กรุณาบันทึกการแก้ไขร่างก่อนออกเอกสาร')
+        } else assertRule(!expectedDraftUpdatedAt, 'ไม่พบร่างใบแจ้งหนี้')
         const preview = this.quote(r, user.schoolId, input)
         assertRule(preview.fingerprint === fingerprint, 'ข้อมูลถูกเปลี่ยนแล้ว กรุณาตรวจสอบยอดใหม่')
         const id = randomUUID(),
           now = new Date().toISOString(),
           number = r.nextNumber(user.schoolId, Number(input.issueDate.slice(0, 4)))
         r.issue(user.schoolId, id, number, input.requestId, requestHash, preview.snapshot, now)
+        if (saved) {
+          drafts.transition(saved.id, id)
+          new AuditRepository(db).append(
+            user.id,
+            'invoice-draft.issue',
+            'invoice_draft',
+            saved.id,
+            { status: 'draft' },
+            { status: 'issued', invoiceId: id },
+          )
+        }
         new AuditRepository(db).append(user.id, 'invoice.issue', 'invoice', id, null, {
           number,
           ...preview.snapshot,
         })
         return this.details(r, user.schoolId, id)
+      },
+      { behavior: 'immediate' },
+    )
+  }
+  drafts(sender: number, raw: InvoiceDraftListInput) {
+    const { user } = this.auth.authorize(sender, 'billing.read')
+    return new InvoiceDraftRepository(this.db).list(
+      user.schoolId,
+      invoiceDraftListSchema.parse(raw),
+    )
+  }
+  getDraft(sender: number, id: string) {
+    const { user } = this.auth.authorize(sender, 'billing.read')
+    z.uuid().parse(id)
+    const result = new InvoiceDraftRepository(this.db).find(user.schoolId, id)
+    if (!result) throw new AppError('NOT_FOUND', 'ไม่พบร่างใบแจ้งหนี้')
+    return result
+  }
+  saveDraft(sender: number, raw: InvoiceDraftSaveInput) {
+    const { user } = this.auth.authorize(sender, 'billing.manage'),
+      input = invoiceDraftSaveSchema.parse(raw)
+    return this.db.transaction(
+      (db) => {
+        const r = new InvoiceDraftRepository(db),
+          billing = new BillingRepository(db),
+          previous = r.find(user.schoolId, input.data.requestId)
+        if (previous) {
+          assertRule(previous.status === 'draft', 'ร่างนี้ถูกออกเอกสารหรือยกเลิกแล้ว')
+          assertRule(
+            previous.updatedAt === input.expectedUpdatedAt,
+            'ร่างถูกเปลี่ยนแล้ว กรุณาโหลดใหม่',
+          )
+        } else if (input.expectedUpdatedAt) throw new AppError('NOT_FOUND', 'ไม่พบร่างใบแจ้งหนี้')
+        assertRule(
+          !billing.byRequest(user.schoolId, input.data.requestId),
+          'คำขอนี้ออกใบแจ้งหนี้แล้ว',
+        )
+        const snapshot = this.quote(billing, user.schoolId, input.data, true).snapshot,
+          now = new Date(
+            Math.max(Date.now(), previous ? Date.parse(previous.updatedAt) + 1 : 0),
+          ).toISOString()
+        r.save(user.schoolId, input.data, snapshot, now, !!previous)
+        const result = r.find(user.schoolId, input.data.requestId)!
+        new AuditRepository(db).append(
+          user.id,
+          previous ? 'invoice-draft.update' : 'invoice-draft.create',
+          'invoice_draft',
+          result.id,
+          previous ? { ...previous } : null,
+          { ...result },
+        )
+        return result
+      },
+      { behavior: 'immediate' },
+    )
+  }
+  cancelDraft(sender: number, raw: InvoiceCancelInput) {
+    const { user } = this.auth.authorize(sender, 'billing.manage'),
+      input = invoiceCancelSchema.parse(raw)
+    return this.db.transaction(
+      (db) => {
+        const r = new InvoiceDraftRepository(db),
+          previous = r.find(user.schoolId, input.id)
+        if (!previous) throw new AppError('NOT_FOUND', 'ไม่พบร่างใบแจ้งหนี้')
+        assertRule(previous.status === 'draft', 'ร่างนี้ถูกออกเอกสารหรือยกเลิกแล้ว')
+        assertRule(
+          previous.updatedAt === input.expectedUpdatedAt,
+          'ร่างถูกเปลี่ยนแล้ว กรุณาโหลดใหม่',
+        )
+        r.transition(input.id, null, input.reason)
+        new AuditRepository(db).append(
+          user.id,
+          'invoice-draft.cancel',
+          'invoice_draft',
+          input.id,
+          { status: 'draft' },
+          { status: 'cancelled', reason: input.reason },
+        )
+        return r.find(user.schoolId, input.id)!
       },
       { behavior: 'immediate' },
     )

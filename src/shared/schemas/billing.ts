@@ -41,6 +41,7 @@ export const invoiceDraftSchema = z
   .refine((v) => v.dueDate >= v.issueDate, 'วันครบกำหนดต้องไม่น้อยกว่าวันออกใบแจ้งหนี้')
 export const invoiceIssueSchema = invoiceDraftSchema.safeExtend({
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  expectedDraftUpdatedAt: z.iso.datetime().optional(),
 })
 export const invoiceListSchema = listSchema.extend({
   outstanding: z.boolean().optional(),
@@ -52,6 +53,34 @@ export const invoiceCancelSchema = z.strictObject({
   expectedUpdatedAt: z.iso.datetime(),
   reason: z.string().trim().min(1).max(1000),
 })
+export const invoiceDraftSaveSchema = z.strictObject({
+  data: invoiceDraftSchema.safeExtend({ requestId: z.uuidv4() }),
+  expectedUpdatedAt: z.iso.datetime().optional(),
+})
+export const invoiceDraftListSchema = listSchema.extend({
+  status: z.enum(['draft', 'issued', 'cancelled']).optional(),
+})
+export type InvoiceDraftSaveInput = z.infer<typeof invoiceDraftSaveSchema>
+export type InvoiceDraftListInput = z.infer<typeof invoiceDraftListSchema>
+export interface SavedInvoiceDraft {
+  id: string
+  data: InvoiceDraftInput
+  snapshot: InvoiceSnapshot
+  status: 'draft' | 'issued' | 'cancelled'
+  invoiceId: string | null
+  reason: string
+  updatedAt: string
+  createdAt: string
+}
+export interface InvoiceDraftSummary {
+  id: string
+  studentCode: string
+  studentName: string
+  issueDate: string
+  total: string
+  status: 'draft' | 'issued' | 'cancelled'
+  updatedAt: string
+}
 export type FeeSaveInput = z.infer<typeof feeSaveSchema>
 export type FeeListInput = z.infer<typeof feeListSchema>
 export type InvoiceDraftInput = z.infer<typeof invoiceDraftSchema>

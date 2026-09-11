@@ -78,7 +78,7 @@ async function main() {
       }
     })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Seeded ${seeded.invoices} invoices (${seeded.cancelledInvoices} cancelled) and two fee types. Seeded ${seeded.receipts} payments (${seeded.cancelledPayments} cancelled), including partial and full allocations.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Seeded ${seeded.invoices} invoices (${seeded.cancelledInvoices} cancelled) and two fee types. Seeded ${seeded.drafts} invoice drafts (${seeded.cancelledDrafts} cancelled). Seeded ${seeded.receipts} payments (${seeded.cancelledPayments} cancelled), including partial and full allocations.`,
     )
   } finally {
     database.close()

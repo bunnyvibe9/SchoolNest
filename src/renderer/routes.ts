@@ -116,6 +116,13 @@ export const routes = [
     load: () => import('./pages/Invoices.svelte'),
   },
   {
+    path: '/invoice-drafts',
+    label: 'ร่างใบแจ้งหนี้',
+    permission: 'billing.read',
+    manage: 'billing.manage',
+    load: () => import('./pages/InvoiceDrafts.svelte'),
+  },
+  {
     path: '/payments',
     label: 'การรับชำระ',
     permission: 'billing.read',

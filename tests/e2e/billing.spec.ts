@@ -67,12 +67,42 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     await page.getByRole('button', { name: 'ตรวจสอบยอด', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('ส่วนลด')
     await page.getByLabel('ส่วนลดรวม (บาท)', { exact: true }).fill('0.53')
+    await page.getByRole('button', { name: 'บันทึกร่าง', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('บันทึกร่างแล้ว')
+    expect(
+      await page.evaluate(async () => {
+        const r = await window.school.billing.list({ page: 1, pageSize: 25, search: '' })
+        return r.success ? r.data.total : -1
+      }),
+    ).toBe(0)
+    await app.close()
+    app = await electron.launch({
+      args: ['.'],
+      env: { ...process.env, SCHOOL_TEST_USER_DATA: folder },
+    })
+    page = await app.firstWindow()
+    page.on('pageerror', (e) => errors.push(e.message))
+    await login()
+    await page.getByRole('link', { name: 'ร่างใบแจ้งหนี้', exact: true }).click()
+    await page.getByRole('button', { name: 'เปิดร่าง BILL-001', exact: true }).click()
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.screenshot({ path: 'test-results/invoice-draft-dark-1280.png' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
+    await page.getByRole('button', { name: 'แก้ไขร่าง', exact: true }).click()
+    await expect(page.getByLabel('จำนวน 1', { exact: true })).toHaveValue('2.5')
+    await expect(page.getByLabel('ส่วนลดรวม (บาท)', { exact: true })).toHaveValue('0.53')
+    await page.getByLabel('หมายเหตุ', { exact: true }).fill('แก้ไขร่างหลังเปิดโปรแกรมใหม่')
+    await page.screenshot({ path: 'test-results/invoice-draft.png' })
     await page.getByRole('button', { name: 'ตรวจสอบยอด', exact: true }).click()
     await expect(page.getByText('2.00', { exact: true })).toBeVisible()
     await expect(page.getByRole('cell', { name: '2.53', exact: true })).toBeVisible()
     page.once('dialog', (dialog) => void dialog.accept())
     await page.getByRole('button', { name: 'ยืนยันออกใบแจ้งหนี้', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'INV-2026-000001', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'ใบแจ้งหนี้', exact: true }).click()
+    await page.getByRole('button', { name: 'เปิด INV-2026-000001', exact: true }).click()
     await expect(page.getByLabel('จำนวน 1', { exact: true })).toHaveCount(0)
     await page.screenshot({ path: 'test-results/invoice-issued.png' })
     await page.setViewportSize({ width: 1280, height: 720 })
@@ -209,6 +239,40 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     await expect(page.getByText('2.00', { exact: true })).toBeVisible()
     await expect(page.getByText('เหตุผลยกเลิก: ออกเอกสารทดสอบผิด', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'ยกเลิกใบแจ้งหนี้', exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'ร่างใบแจ้งหนี้', exact: true }).click()
+    await page.getByRole('combobox', { name: 'สถานะร่าง', exact: true }).selectOption('issued')
+    await page.getByRole('button', { name: 'เปิดร่าง BILL-001', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'แก้ไขร่าง', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'เปิดเอกสารที่ออกจากร่าง', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'INV-2026-000001', exact: true })).toBeVisible()
+    await expect(
+      page.getByText('หมายเหตุ: แก้ไขร่างหลังเปิดโปรแกรมใหม่', { exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'กลับรายการร่าง', exact: true }).click()
+    await page.getByRole('button', { name: 'สร้างร่าง', exact: true }).click()
+    await page
+      .getByLabel('นักเรียน (รวมประวัติที่ปิดใช้งาน)', { exact: true })
+      .selectOption({ label: 'BILL-001 นักเรียนทดสอบ การเงิน' })
+    await page.getByLabel('วันที่ออกใบแจ้งหนี้', { exact: true }).fill('2030-01-01')
+    await page.getByLabel('วันครบกำหนด', { exact: true }).fill('2030-01-31')
+    await page.getByLabel('เพิ่มรายการค่าธรรมเนียม', { exact: true }).selectOption({ index: 1 })
+    await page.getByRole('button', { name: 'เพิ่มรายการ', exact: true }).click()
+    await page.getByRole('button', { name: 'บันทึกร่าง', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('บันทึกร่างแล้ว')
+    await page.getByRole('button', { name: 'กลับรายการร่าง', exact: true }).click()
+    await page.getByRole('combobox', { name: 'สถานะร่าง', exact: true }).selectOption('draft')
+    await page.getByRole('button', { name: 'เปิดร่าง BILL-001', exact: true }).click()
+    await page.getByLabel('เหตุผลยกเลิกร่าง', { exact: true }).fill('เปลี่ยนแผนเรียกเก็บ')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'ยกเลิกร่าง', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'ยกเลิกร่างแล้ว', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'แก้ไขร่าง', exact: true })).toHaveCount(0)
+    expect(
+      await page.evaluate(async () => {
+        const r = await window.school.billing.list({ page: 1, pageSize: 25, search: '' })
+        return r.success ? r.data.total : -1
+      }),
+    ).toBe(2)
     expect(errors).toEqual([])
   } finally {
     await app.evaluate(({ BrowserWindow }) => {

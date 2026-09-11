@@ -3,6 +3,8 @@ import type { BillingService } from '../services/billing.service'
 import { academicIdSchema } from '../../shared/schemas/academic'
 import { listSchema } from '../../shared/schemas/user'
 import {
+  invoiceDraftSaveSchema,
+  invoiceDraftListSchema,
   feeListSchema,
   feeSaveSchema,
   invoiceDraftSchema,
@@ -11,6 +13,14 @@ import {
   invoiceCancelSchema,
 } from '../../shared/schemas/billing'
 export function registerBillingIpc(handle: IpcRegistrar, service: BillingService) {
+  handle('billing:drafts', invoiceDraftListSchema, (input, sender) => service.drafts(sender, input))
+  handle('billing:get-draft', academicIdSchema, ({ id }, sender) => service.getDraft(sender, id))
+  handle('billing:save-draft', invoiceDraftSaveSchema, (input, sender) =>
+    service.saveDraft(sender, input),
+  )
+  handle('billing:cancel-draft', invoiceCancelSchema, (input, sender) =>
+    service.cancelDraft(sender, input),
+  )
   handle('billing:fees', feeListSchema, (input, sender) => service.fees(sender, input))
   handle('billing:save-fee', feeSaveSchema, (input, sender) => service.saveFee(sender, input))
   handle('billing:students', listSchema, (input, sender) => service.students(sender, input))

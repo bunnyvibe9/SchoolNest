@@ -3,6 +3,7 @@
   import {
     invoiceDraftSchema,
     invoiceIssueSchema,
+    type SavedInvoiceDraft,
     type InvoiceDraftInput,
     type InvoiceDetails,
     type InvoicePreview,
@@ -14,8 +15,13 @@
   import { unwrap, message } from '../../utils/result'
   let {
     onissued,
+    initial,
     pending = $bindable(false),
-  }: { onissued: (invoice: InvoiceDetails) => void; pending?: boolean } = $props()
+  }: {
+    onissued: (invoice: InvoiceDetails) => void
+    initial?: SavedInvoiceDraft
+    pending?: boolean
+  } = $props()
   let draft = $state<InvoiceDraftInput>({
       requestId: crypto.randomUUID(),
       studentId: '',
@@ -25,6 +31,8 @@
       discount: '0.00',
       items: [],
     }),
+    saved = $state<SavedInvoiceDraft | null>(null),
+    savedNotice = $state(''),
     preview = $state<InvoicePreview | null>(null),
     error = $state(''),
     studentRows = $state<{ id: string; label: string }[]>([]),
@@ -83,6 +91,7 @@
   function add() {
     const fee = fees.find((row) => row.id === feeId)
     if (!fee || draft.items.length >= 100) return
+    savedNotice = ''
     names[fee.id] = `${fee.code} · ${fee.name}`
     draft.items.push({
       feeTypeId: fee.id,
@@ -91,6 +100,36 @@
       description: '',
     })
     dirty.set(true)
+  }
+  async function persist(data: InvoiceDraftInput) {
+    const result = unwrap(
+      await window.school.billing.saveDraft({
+        data,
+        ...(saved ? { expectedUpdatedAt: saved.updatedAt } : {}),
+      }),
+    )
+    if (alive) {
+      saved = result
+      savedNotice = 'บันทึกร่างแล้ว · เปิดต่อได้จากเมนูร่างใบแจ้งหนี้'
+      dirty.set(false)
+    }
+  }
+  async function saveDraft() {
+    if (pending) return
+    const parsed = invoiceDraftSchema.safeParse(draft)
+    if (!parsed.success) {
+      error = 'กรุณาเลือกนักเรียน เพิ่มรายการ และตรวจสอบวันที่ จำนวน และราคา'
+      return
+    }
+    pending = true
+    error = ''
+    try {
+      await persist(parsed.data)
+    } catch (cause) {
+      if (alive) error = message(cause)
+    } finally {
+      pending = false
+    }
   }
   async function review(event: SubmitEvent) {
     event.preventDefault()
@@ -103,6 +142,7 @@
     pending = true
     error = ''
     try {
+      if (saved) await persist(parsed.data)
       const result = unwrap(await window.school.billing.preview(parsed.data))
       if (alive) preview = result
     } catch (cause) {
@@ -123,7 +163,11 @@
     try {
       const result = unwrap(
         await window.school.billing.issue(
-          invoiceIssueSchema.parse({ ...draft, fingerprint: preview.fingerprint }),
+          invoiceIssueSchema.parse({
+            ...draft,
+            fingerprint: preview.fingerprint,
+            expectedDraftUpdatedAt: saved?.updatedAt,
+          }),
         ),
       )
       if (alive) {
@@ -137,7 +181,17 @@
     }
   }
   onMount(() => {
-    draft.dueDate = draft.issueDate
+    if (initial) {
+      saved = initial
+      draft = invoiceDraftSchema.parse(initial.data)
+      studentSelected = {
+        id: initial.data.studentId,
+        label: `${initial.snapshot.studentCode} · ${initial.snapshot.studentName}`,
+      }
+      names = Object.fromEntries(
+        initial.snapshot.items.map((row) => [row.feeTypeId, `${row.feeCode} · ${row.feeName}`]),
+      )
+    } else draft.dueDate = draft.issueDate
     void loadStudents()
     void loadFees()
   })
@@ -165,7 +219,14 @@
     </div>
   </div>
 {:else}
-  <form class="stack" onsubmit={review} oninput={() => dirty.set(true)}>
+  <form
+    class="stack"
+    onsubmit={review}
+    oninput={() => {
+      dirty.set(true)
+      savedNotice = ''
+    }}
+  >
     <fieldset class="stack" disabled={pending}>
       <div class="stack">
         <label for="invoice-student">นักเรียน (รวมประวัติที่ปิดใช้งาน)</label>
@@ -307,6 +368,7 @@
                       aria-label={`ลบรายการ ${index + 1}`}
                       onclick={() => {
                         draft.items.splice(index, 1)
+                        savedNotice = ''
                         dirty.set(true)
                       }}>ลบ</Button
                     ></td
@@ -332,9 +394,20 @@
         ></textarea></label
       >
     </fieldset>
-    <div><Button type="submit" disabled={pending || !draft.items.length}>ตรวจสอบยอด</Button></div>
+    <div class="row">
+      <Button type="submit" disabled={pending || !draft.items.length}>ตรวจสอบยอด</Button><Button
+        variant="default"
+        disabled={pending || !draft.items.length}
+        onclick={saveDraft}>บันทึกร่าง</Button
+      >
+    </div>
+    <p class="muted">
+      ร่างต้องมีนักเรียน วันที่ และรายการที่ถูกต้อง · บันทึกวันที่ล่วงหน้าได้ ·
+      ยังไม่มีเลขที่หรือยอดค้างชำระ
+    </p>
   </form>
 {/if}
+{#if savedNotice}<p role="status">{savedNotice}</p>{/if}
 {#if error}<p role="alert" class="error">{error}</p>{/if}{#if pending}<p role="status">
     กำลังทำรายการ…
   </p>{/if}
