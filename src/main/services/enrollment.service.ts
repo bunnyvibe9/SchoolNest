@@ -11,6 +11,8 @@ import { owned, assertRule } from './academic-rules'
 import { AppError } from '../utils/errors'
 import { nextDate, peakOccupancy, schoolDate } from './enrollment-rules'
 import {
+  enrollmentReopenSchema,
+  type EnrollmentReopenInput,
   enrollmentCreateSchema,
   enrollmentTransferSchema,
   enrollmentEndSchema,
@@ -29,12 +31,17 @@ export class EnrollmentService {
     yearId: string,
     roomId: string,
     start: string,
+    allowYearEnd = false,
   ) {
     const academics = new AcademicRepository(db),
       year = owned(academics.year(yearId), schoolId, true),
       room = owned(academics.room(roomId), schoolId, true)
     assertRule(room.academicYearId === year.id, 'ห้องเรียนและปีการศึกษาต้องตรงกัน')
-    assertRule(start >= year.startDate && start <= year.endDate, 'วันที่ต้องอยู่ในปีการศึกษา')
+    assertRule(
+      start >= year.startDate &&
+        (start <= year.endDate || (allowYearEnd && start === nextDate(year.endDate))),
+      'วันที่ต้องอยู่ในปีการศึกษา',
+    )
     const intervals = new EnrollmentRepository(db)
       .intervals(roomId)
       .map((row) => ({ startDate: row.startDate, endDate: row.endDate ?? nextDate(row.yearEnd) }))
@@ -149,6 +156,72 @@ export class EnrollmentService {
           after: { status: input.status, endDate: input.endDate },
         }
       },
+    )
+  }
+  reopen(senderId: number, raw: EnrollmentReopenInput) {
+    const input = enrollmentReopenSchema.parse(raw),
+      { user } = this.auth.authorize(senderId, 'student.update')
+    return this.db.transaction(
+      (db) => {
+        const r = new EnrollmentRepository(db),
+          students = new StudentRepository(db),
+          record = r.find(input.id),
+          student = record
+            ? students.find(record.studentId, user.schoolId, schoolDate())
+            : undefined
+        if (!record || !student) throw new AppError('NOT_FOUND', 'ไม่พบการลงทะเบียนในโรงเรียนนี้')
+        assertRule(
+          record.updatedAt === input.expectedUpdatedAt,
+          'ข้อมูลถูกเปลี่ยนแล้ว กรุณาโหลดใหม่',
+        )
+        assertRule(record.status !== 'active' && !!record.endDate, 'การลงทะเบียนยังไม่สิ้นสุด')
+        assertRule(student.active && student.status === 'studying', 'นักเรียนต้องมีสถานะกำลังศึกษา')
+        const history = students.history(record.id).at(-1)
+        assertRule(
+          !!history && history.endDate === record.endDate,
+          'ประวัติห้องเรียนไม่ตรงกับการสิ้นสุด',
+        )
+        this.target(
+          db,
+          user.schoolId,
+          record.academicYearId,
+          history.classroomId,
+          record.endDate,
+          true,
+        )
+        assertRule(
+          !new AttendanceRepository(db).hasRoomSessions(history.classroomId, record.endDate),
+          'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนเปิดการลงทะเบียนย้อนหลัง',
+        )
+        assertRule(
+          !new ScoresRepository(db).hasRoomSheets(history.classroomId, record.endDate),
+          'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนเปิดการลงทะเบียนย้อนหลัง',
+        )
+        const now = new Date(Math.max(Date.now(), Date.parse(record.updatedAt) + 1)).toISOString()
+        r.reopen(record.id, history.id, input.reason, now)
+        new AuditRepository(db).append(
+          user.id,
+          'enrollment.reopen',
+          'enrollment',
+          record.id,
+          {
+            status: record.status,
+            endDate: record.endDate,
+            reason: record.reason,
+            historyId: history.id,
+            historyEndDate: history.endDate,
+          },
+          {
+            status: 'active',
+            endDate: null,
+            reason: input.reason,
+            historyId: history.id,
+            historyEndDate: null,
+          },
+        )
+        return null
+      },
+      { behavior: 'immediate' },
     )
   }
   private change(

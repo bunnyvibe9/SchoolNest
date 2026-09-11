@@ -46,7 +46,7 @@
     canArchive = $state(false),
     enrollmentOpen = $state(false),
     currentEnrollment = $state<EnrollmentDetails | null>(null),
-    enrollmentMode = $state<'create' | 'transfer' | 'end'>('create')
+    enrollmentMode = $state<'create' | 'transfer' | 'end' | 'reopen'>('create')
   let request = 0,
     detailRequest = 0,
     alive = true
@@ -117,7 +117,7 @@
     }
   }
   function enrollmentAction(
-    mode: 'create' | 'transfer' | 'end',
+    mode: 'create' | 'transfer' | 'end' | 'reopen',
     existing: EnrollmentDetails | null = null,
   ) {
     enrollmentMode = mode
@@ -260,6 +260,9 @@
                   onclick={() => enrollmentAction('transfer', e)}>ย้ายห้องเรียน</Button
                 ><Button variant="danger" onclick={() => enrollmentAction('end', e)}
                   >สิ้นสุดการลงทะเบียน</Button
+                >{:else if canEdit}<Button
+                  variant="default"
+                  onclick={() => enrollmentAction('reopen', e)}>เปิดการลงทะเบียนอีกครั้ง</Button
                 >{/if}
             </div>
           </div>
@@ -270,7 +273,9 @@
             >{#snippet row(h)}<td>{h.classroomName}</td><td>{h.startDate}</td><td
                 >{h.endDate || 'สิ้นปีการศึกษา'}</td
               ><td>{h.reason}</td>{/snippet}</DataTable
-          >{#if e.reason}<p class="muted">เหตุผลสิ้นสุด: {e.reason}</p>{/if}
+          >{#if e.reason}<p class="muted">
+              {e.status === 'active' ? 'เหตุผลเปิดอีกครั้ง' : 'เหตุผลสิ้นสุด'}: {e.reason}
+            </p>{/if}
         </section>{:else}<p class="muted">ยังไม่มีการลงทะเบียนเรียน</p>{/each}
     {/if}
   </div>
@@ -347,7 +352,9 @@
     ? 'ลงทะเบียนเรียน'
     : enrollmentMode === 'transfer'
       ? 'ย้ายห้องเรียน'
-      : 'สิ้นสุดการลงทะเบียน'}
+      : enrollmentMode === 'reopen'
+        ? 'เปิดการลงทะเบียนอีกครั้ง'
+        : 'สิ้นสุดการลงทะเบียน'}
   beforeClose={() => !saving && allowLeave()}
   >{#if enrollmentOpen && selected}<EnrollmentEditor
       studentId={selected.id}

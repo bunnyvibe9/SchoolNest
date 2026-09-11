@@ -14,7 +14,7 @@ import { UserService } from '../src/main/services/user.service'
 import { RoleService } from '../src/main/services/role.service'
 import { school } from '../src/main/database/schema/school'
 import { student, guardian, studentGuardian } from '../src/main/database/schema/student'
-import { peakOccupancy } from '../src/main/services/enrollment-rules'
+import { nextDate, peakOccupancy } from '../src/main/services/enrollment-rules'
 import { setupInput } from './fixtures'
 import type { StudentData } from '../src/shared/schemas/student'
 let folder: string,
@@ -170,6 +170,159 @@ it('creates student and guardian atomically, links siblings and archives links r
   ).toThrow()
   expect(connection.db.select().from(student).all()).toHaveLength(2)
   expect(connection.db.select().from(guardian).all()).toHaveLength(1)
+})
+it('reopens an erroneous closure atomically without replacing history and preserves both reasons in audit', async () => {
+  const pupil = create(),
+    id = enrollments.create(1, {
+      studentId: pupil.id,
+      academicYearId: yearId,
+      classroomId: roomId,
+      startDate: '2026-05-01',
+    }),
+    initial = students.get(1, pupil.id).enrollments[0]!
+  enrollments.end(1, {
+    id,
+    expectedUpdatedAt: initial.updatedAt,
+    endDate: '2026-05-15',
+    status: 'withdrawn',
+    reason: 'mistaken withdrawal',
+  })
+  const closed = students.get(1, pupil.id).enrollments[0]!,
+    input = { id, expectedUpdatedAt: closed.updatedAt, reason: 'verified still attending' }
+  expect(() => enrollments.reopen(1, { ...input, expectedUpdatedAt: initial.updatedAt })).toThrow(
+    'ถูกเปลี่ยน',
+  )
+  expect(() => enrollments.reopen(1, { ...input, reason: ' ' })).toThrow()
+  expect(() => enrollments.reopen(99, input)).toThrow()
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_reopen BEFORE INSERT ON audit_log WHEN NEW.action='enrollment.reopen' BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => enrollments.reopen(1, input)).toThrow()
+  expect(students.get(1, pupil.id).enrollments[0]).toEqual(closed)
+  connection.sqlite.exec('DROP TRIGGER reject_reopen')
+  enrollments.reopen(1, input)
+  const reopened = students.get(1, pupil.id).enrollments[0]!
+  expect(reopened).toMatchObject({
+    id,
+    status: 'active',
+    endDate: null,
+    reason: input.reason,
+    history: [{ id: initial.history[0]!.id, startDate: '2026-05-01', endDate: null }],
+  })
+  expect(reopened.updatedAt > closed.updatedAt).toBe(true)
+  expect(() => enrollments.reopen(1, input)).toThrow('ถูกเปลี่ยน')
+  expect(() => enrollments.reopen(1, { ...input, expectedUpdatedAt: reopened.updatedAt })).toThrow(
+    'ยังไม่สิ้นสุด',
+  )
+  const audit = connection.sqlite
+    .prepare("SELECT old_data,new_data FROM audit_log WHERE action='enrollment.reopen'")
+    .get() as { old_data: string; new_data: string }
+  expect(JSON.parse(audit.old_data)).toMatchObject({
+    status: 'withdrawn',
+    endDate: '2026-05-15',
+    reason: 'mistaken withdrawal',
+  })
+  expect(JSON.parse(audit.new_data)).toMatchObject({
+    status: 'active',
+    endDate: null,
+    reason: input.reason,
+  })
+  connection.close()
+  connection = openDatabase(join(folder, 'school.db'), resolve('src/main/database/migrations'))
+  auth = new AuthService(new AuthRepository(connection.db))
+  await auth.login(1, setupInput.admin)
+  expect(new StudentService(connection.db, auth).get(1, pupil.id).enrollments[0]).toEqual(reopened)
+})
+it('reopens year-end completion without counting the existing seat twice or extending the academic year', async () => {
+  const year = academics.get(1, 'year', { id: yearId })
+  if (year.kind !== 'year') throw Error('year')
+  const end = nextDate(year.data.endDate)
+  vi.setSystemTime(new Date(`${end}T00:00:00Z`))
+  await auth.login(1, setupInput.admin)
+  const pupil = create(),
+    id = enrollments.create(1, {
+      studentId: pupil.id,
+      academicYearId: yearId,
+      classroomId: roomId,
+      startDate: '2026-05-01',
+    }),
+    initial = students.get(1, pupil.id).enrollments[0]!
+  enrollments.end(1, {
+    id,
+    expectedUpdatedAt: initial.updatedAt,
+    endDate: end,
+    status: 'completed',
+    reason: 'year-end mistake',
+  })
+  const closed = students.get(1, pupil.id).enrollments[0]!
+  enrollments.reopen(1, { id, expectedUpdatedAt: closed.updatedAt, reason: 'correct completion' })
+  expect(students.get(1, pupil.id)).toMatchObject({
+    classroomName: null,
+    enrollments: [{ status: 'active', history: [{ endDate: null }] }],
+  })
+})
+it('reopening checks future reservations, active students/rooms and school ownership', () => {
+  const pupil = create(),
+    id = enrollments.create(1, {
+      studentId: pupil.id,
+      academicYearId: yearId,
+      classroomId: roomId,
+      startDate: '2026-05-01',
+    }),
+    initial = students.get(1, pupil.id).enrollments[0]!
+  enrollments.end(1, {
+    id,
+    expectedUpdatedAt: initial.updatedAt,
+    endDate: '2026-05-15',
+    status: 'completed',
+    reason: 'mistake',
+  })
+  const closed = students.get(1, pupil.id).enrollments[0]!,
+    input = { id, expectedUpdatedAt: closed.updatedAt, reason: 'correction' }
+  students.save(1, {
+    id: pupil.id,
+    expectedUpdatedAt: pupil.updatedAt,
+    data: { ...pupil.data, active: false },
+    guardians: [],
+  })
+  expect(() => enrollments.reopen(1, input)).toThrow('กำลังศึกษา')
+  const archived = students.get(1, pupil.id)
+  students.save(1, {
+    id: pupil.id,
+    expectedUpdatedAt: archived.updatedAt,
+    data: { ...archived.data, active: true },
+    guardians: [],
+  })
+  const room = academics.get(1, 'classroom', { id: roomId })
+  if (room.kind !== 'classroom') throw Error('room')
+  const inactive = academics.save(1, {
+    kind: 'classroom',
+    id: roomId,
+    expectedUpdatedAt: room.updatedAt,
+    data: { ...room.data, active: false },
+  })
+  expect(() => enrollments.reopen(1, input)).toThrow('ปิดใช้งาน')
+  academics.save(1, {
+    kind: 'classroom',
+    id: roomId,
+    expectedUpdatedAt: inactive.updatedAt,
+    data: { ...room.data, active: true },
+  })
+  const future = create('FUTURE')
+  enrollments.create(1, {
+    studentId: future.id,
+    academicYearId: yearId,
+    classroomId: roomId,
+    startDate: '2026-06-15',
+  })
+  expect(() => enrollments.reopen(1, input)).toThrow('ห้องเรียนเต็ม')
+  const foreign = randomUUID(),
+    now = new Date().toISOString()
+  connection.sqlite
+    .prepare('INSERT INTO school (id,code,name_th,created_at,updated_at) VALUES (?,?,?,?,?)')
+    .run(foreign, 'FOREIGN', 'Foreign school', now, now)
+  connection.sqlite.prepare('UPDATE student SET school_id=? WHERE id=?').run(foreign, pupil.id)
+  expect(() => enrollments.reopen(1, input)).toThrow('ไม่พบการลงทะเบียน')
 })
 it('preserves annual enrollment uniqueness and half-open classroom history, including closure', () => {
   const s = create()
@@ -419,4 +572,12 @@ it('filters assigned teacher lists and direct IDs while denying writes and guard
   expect(() => students.get(2, second.id)).toThrow('สิทธิ์เข้าถึง')
   expect(() => students.save(2, { data, guardians: [] })).toThrow('ไม่มีสิทธิ์')
   expect(() => students.guardianReferences(2, query)).toThrow('ไม่มีสิทธิ์')
+  const existing = students.get(1, first.id).enrollments[0]!
+  expect(() =>
+    enrollments.reopen(2, {
+      id: existing.id,
+      expectedUpdatedAt: existing.updatedAt,
+      reason: 'denied',
+    }),
+  ).toThrow('ไม่มีสิทธิ์')
 })

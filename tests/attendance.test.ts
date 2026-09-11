@@ -58,6 +58,47 @@ afterEach(() => {
   connection.close()
   rmSync(directory, { recursive: true, force: true })
 })
+it('blocks reopening a closure until affected attendance is cancelled and keeps prior snapshots', () => {
+  const first = service.create(1, { timetableId: slot.id, date }),
+    pupil = first.entries[0]!,
+    record = students.get(1, pupil.studentId).enrollments[0]!
+  enrollments.end(1, {
+    id: record.id,
+    expectedUpdatedAt: record.updatedAt,
+    endDate: '2026-06-02',
+    status: 'withdrawn',
+    reason: 'mistake',
+  })
+  const closed = students.get(1, pupil.studentId).enrollments[0]!,
+    input = { id: closed.id, expectedUpdatedAt: closed.updatedAt, reason: 'still enrolled' }
+  const later = service.create(1, {
+    courseId: slot.courseId,
+    date: '2026-06-03',
+    startTime: '15:00',
+    endTime: '16:00',
+    creationNote: 'lesson',
+  })
+  expect(later.entries).toHaveLength(9)
+  expect(() => enrollments.reopen(1, input)).toThrow('คาบเช็กชื่อ')
+  service.transition(1, {
+    id: later.id,
+    expectedUpdatedAt: later.updatedAt,
+    action: 'cancel',
+    reason: 'roster correction',
+  })
+  enrollments.reopen(1, input)
+  expect(service.get(1, later.id).entries).toHaveLength(9)
+  expect(service.get(1, first.id).entries).toHaveLength(10)
+  expect(
+    service.create(1, {
+      courseId: slot.courseId,
+      date: '2026-06-03',
+      startTime: '15:00',
+      endTime: '16:00',
+      creationNote: 'correct roster',
+    }).entries,
+  ).toHaveLength(10)
+})
 it('snapshots the dated roster, keeps unmarked distinct from absent and enforces draft/save/reopen/cancel', () => {
   const session = service.create(1, { timetableId: slot.id, date })
   expect(session.entries).toHaveLength(10)

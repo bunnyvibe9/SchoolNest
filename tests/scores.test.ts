@@ -72,6 +72,38 @@ function completed() {
       })
     })
 }
+it('requires cancelling affected score sheets before reopening an erroneous enrollment closure', () => {
+  const book = service.book(1, courseId),
+    first = service.create(1, { assessmentId: book.assessments[0]!.id, rosterDate }),
+    pupil = first.entries[0]!,
+    record = students.get(1, pupil.studentId).enrollments[0]!
+  enrollments.end(1, {
+    id: record.id,
+    expectedUpdatedAt: record.updatedAt,
+    endDate: '2026-06-02',
+    status: 'completed',
+    reason: 'mistake',
+  })
+  service.cancel(1, { id: first.id, expectedUpdatedAt: first.updatedAt, reason: 'new roster date' })
+  const later = service.create(1, {
+      assessmentId: book.assessments[0]!.id,
+      rosterDate: '2026-06-03',
+    }),
+    closed = students.get(1, pupil.studentId).enrollments[0]!,
+    input = { id: closed.id, expectedUpdatedAt: closed.updatedAt, reason: 'correct closure' }
+  expect(later.entries).toHaveLength(9)
+  expect(() => enrollments.reopen(1, input)).toThrow('ใบคะแนน')
+  service.cancel(1, {
+    id: later.id,
+    expectedUpdatedAt: later.updatedAt,
+    reason: 'roster correction',
+  })
+  enrollments.reopen(1, input)
+  expect(service.get(1, later.id).entries).toHaveLength(9)
+  expect(
+    service.create(1, { assessmentId: book.assessments[0]!.id, rosterDate: '2026-06-03' }).entries,
+  ).toHaveLength(10)
+})
 it('keeps zero distinct from blank and enforces exact rosters, score bounds and stale versions', () => {
   const a = service.book(1, courseId).assessments[0]!,
     sheet = service.create(1, { assessmentId: a.id, rosterDate })

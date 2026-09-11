@@ -16,7 +16,7 @@
   }: {
     studentId: string
     existing: EnrollmentDetails | null
-    mode: 'create' | 'transfer' | 'end'
+    mode: 'create' | 'transfer' | 'end' | 'reopen'
     onsaved: () => Promise<void>
     oncancel: () => void
     saving?: boolean
@@ -29,6 +29,7 @@
     error = $state('')
   async function save(event: SubmitEvent) {
     event.preventDefault()
+    if (saving) return
     saving = true
     error = ''
     try {
@@ -48,6 +49,14 @@
             expectedUpdatedAt: existing.updatedAt,
             classroomId,
             startDate: date,
+            reason,
+          }),
+        )
+      else if (existing && mode === 'reopen')
+        unwrap(
+          await window.school.enrollments.reopen({
+            id: existing.id,
+            expectedUpdatedAt: existing.updatedAt,
             reason,
           }),
         )
@@ -88,7 +97,10 @@
         }}
       /></FormControl
     >{/if}
-  {#if mode !== 'end'}<FormControl id="enrollment-room" label="ห้องเรียน" required
+  {#if mode !== 'end' && mode !== 'reopen'}<FormControl
+      id="enrollment-room"
+      label="ห้องเรียน"
+      required
       ><AcademicPicker
         kind="classroom"
         id="enrollment-room"
@@ -103,21 +115,30 @@
         }}
       /></FormControl
     >{/if}
-  <FormControl
-    id="enrollment-date"
-    label={mode === 'end' ? 'สิ้นสุดตั้งแต่วันที่' : 'มีผลตั้งแต่วันที่'}
-    required
-    ><input
-      class="control"
+  {#if mode === 'reopen'}<p>
+      ยกเลิกการสิ้นสุดวันที่ {existing?.endDate} ของห้อง {existing?.history.at(-1)?.classroomName} ปีการศึกษา
+      {existing?.yearName}
+    </p>
+    <p class="muted">
+      ใช้แก้การสิ้นสุดที่บันทึกผิด ไม่ใช่การกลับเข้าเรียนหลังเว้นช่วง
+      คืนช่วงการอยู่ห้องภายในปีการศึกษาเดิม
+      โดยตรวจความจุและประวัติเช็กชื่อ/คะแนนตลอดช่วงที่จะคืนกลับ
+      เหตุผลสิ้นสุดเดิมจะเก็บในบันทึกตรวจสอบ
+    </p>{:else}<FormControl
       id="enrollment-date"
-      type="date"
-      bind:value={date}
+      label={mode === 'end' ? 'สิ้นสุดตั้งแต่วันที่' : 'มีผลตั้งแต่วันที่'}
       required
-      disabled={saving}
-    /></FormControl
-  >
+      ><input
+        class="control"
+        id="enrollment-date"
+        type="date"
+        bind:value={date}
+        required
+        disabled={saving}
+      /></FormControl
+    >{/if}
   {#if mode === 'end'}<p class="muted">
-      วันสิ้นสุดไม่นับรวมในการอยู่ห้องเรียน และไม่สามารถแก้ไขรายการที่สิ้นสุดแล้ว
+      วันสิ้นสุดไม่นับรวมในการอยู่ห้องเรียน หากบันทึกผิดให้ใช้การเปิดการลงทะเบียนอีกครั้ง
     </p>
     <FormControl id="enrollment-status" label="ผลการลงทะเบียน"
       ><select class="control" id="enrollment-status" bind:value={status} disabled={saving}
@@ -140,7 +161,12 @@
     <Button variant="default" disabled={saving} onclick={oncancel}>ยกเลิก</Button><Button
       type="submit"
       variant={mode === 'end' ? 'danger' : 'primary'}
-      loading={saving}>{mode === 'end' ? 'ยืนยันสิ้นสุดการลงทะเบียน' : 'บันทึกการลงทะเบียน'}</Button
+      loading={saving}
+      >{mode === 'end'
+        ? 'ยืนยันสิ้นสุดการลงทะเบียน'
+        : mode === 'reopen'
+          ? 'ยืนยันเปิดการลงทะเบียนอีกครั้ง'
+          : 'บันทึกการลงทะเบียน'}</Button
     >
   </div>
 </form>

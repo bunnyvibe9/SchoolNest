@@ -64,6 +64,18 @@ export class EnrollmentRepository {
       .where(eq(enrollment.id, id))
       .run()
   }
+  reopen(id: string, historyId: string, reason: string, now: string) {
+    this.db
+      .update(classroomHistory)
+      .set({ endDate: null, updatedAt: now })
+      .where(eq(classroomHistory.id, historyId))
+      .run()
+    this.db
+      .update(enrollment)
+      .set({ status: 'active', endDate: null, reason, updatedAt: now })
+      .where(eq(enrollment.id, id))
+      .run()
+  }
   yearHistory(yearId: string) {
     return this.db
       .select({ startDate: classroomHistory.startDate, endDate: classroomHistory.endDate })

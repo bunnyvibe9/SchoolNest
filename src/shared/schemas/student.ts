@@ -78,6 +78,12 @@ export const enrollmentEndSchema = z.strictObject({
   status: z.enum(['completed', 'withdrawn']),
   reason: z.string().trim().min(1).max(1000),
 })
+export const enrollmentReopenSchema = z.strictObject({
+  id: z.uuid(),
+  expectedUpdatedAt: z.iso.datetime(),
+  reason: z.string().trim().min(1).max(1000),
+})
+export type EnrollmentReopenInput = z.infer<typeof enrollmentReopenSchema>
 export type StudentData = z.infer<typeof studentDataSchema>
 export type GuardianData = z.infer<typeof guardianDataSchema>
 export type StudentSaveInput = z.infer<typeof studentSaveSchema>
