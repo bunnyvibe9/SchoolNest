@@ -6,6 +6,14 @@ export const attendanceListSchema = listSchema.extend({
   date: z.iso.date().optional(),
   status: z.enum(['draft', 'saved', 'cancelled']).optional(),
 })
+export const studentAttendanceSchema = attendanceListSchema.extend({ studentId: z.uuid() })
+export type StudentAttendanceInput = z.infer<typeof studentAttendanceSchema>
+export interface StudentAttendanceItem extends AttendanceSummary {
+  studentCode: string
+  studentName: string
+  studentStatus: z.infer<typeof attendanceStatusSchema> | null
+  note: string
+}
 export const attendanceCreateSchema = z.union([
   z.strictObject({ timetableId: z.uuid(), date: z.iso.date() }),
   z

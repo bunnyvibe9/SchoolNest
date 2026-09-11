@@ -14,6 +14,8 @@
   import Dialog from '../components/ui/Dialog.svelte'
   import Pagination from '../components/ui/Pagination.svelte'
   import SearchInput from '../components/ui/SearchInput.svelte'
+  import StudentAttendance from '../components/shared/StudentAttendance.svelte'
+  import StudentBilling from '../components/shared/StudentBilling.svelte'
   import StudentEditor from '../components/shared/StudentEditor.svelte'
   import GuardianEditor from '../components/shared/GuardianEditor.svelte'
   let guardianOpen = $state(false),
@@ -36,12 +38,25 @@
     search = $state(''),
     active = $state('all'),
     tab = $state('overview'),
+    canReadAttendance = $state(false),
+    canReadBilling = $state(false),
     canCreate = $state(false),
     canArchive = $state(false),
     enrollmentOpen = $state(false),
     currentEnrollment = $state<EnrollmentDetails | null>(null),
     enrollmentMode = $state<'create' | 'transfer' | 'end'>('create')
-  let request = 0
+  let request = 0,
+    detailRequest = 0,
+    alive = true
+  const tabs = $derived([
+    { value: 'overview', label: 'ภาพรวม', panelId: 'student-overview' },
+    { value: 'guardians', label: 'ผู้ปกครอง', panelId: 'student-guardians' },
+    { value: 'enrollment', label: 'การลงทะเบียน', panelId: 'student-enrollment' },
+    ...(canReadAttendance
+      ? [{ value: 'attendance', label: 'การเข้าเรียน', panelId: 'student-attendance' }]
+      : []),
+    ...(canReadBilling ? [{ value: 'billing', label: 'การเงิน', panelId: 'student-billing' }] : []),
+  ])
   const statuses = {
     studying: 'กำลังศึกษา',
     graduated: 'จบการศึกษา',
@@ -62,22 +77,25 @@
           active: active === 'all' ? undefined : active === 'true',
         }),
       )
-      if (version === request) result = data
+      if (alive && version === request) result = data
     } catch (cause) {
-      if (version === request) error = message(cause)
+      if (alive && version === request) error = message(cause)
     } finally {
-      if (version === request) loading = false
+      if (alive && version === request) loading = false
     }
   }
   async function detail(id: string) {
+    const version = ++detailRequest
     error = ''
     try {
-      selected = unwrap(await window.school.students.findById(id))
+      const result = unwrap(await window.school.students.findById(id))
+      if (alive && version === detailRequest) selected = result
     } catch (cause) {
-      error = message(cause)
+      if (alive && version === detailRequest) error = message(cause)
     }
   }
   async function studentSaved(student: StudentDetails) {
+    detailRequest++
     editor = false
     selected = student
     await load(result.page)
@@ -106,13 +124,17 @@
   onMount(() => {
     void load()
     void window.school.auth.current().then((reply) => {
-      if (reply.success) {
+      if (alive && reply.success) {
+        canReadAttendance = !!reply.data?.permissions.includes('attendance.read')
+        canReadBilling = !!reply.data?.permissions.includes('billing.read')
         canCreate = !!reply.data?.permissions.includes('student.create')
         canArchive = !!reply.data?.permissions.includes('student.delete')
       }
     })
   })
   onDestroy(() => {
+    alive = false
+    detailRequest++
     request++
     dirty.set(false)
   })
@@ -125,6 +147,7 @@
       <Button
         variant="invisible"
         onclick={() => {
+          detailRequest++
           selected = null
           tab = 'overview'
         }}>นักเรียน</Button
@@ -143,16 +166,8 @@
         }}>แก้ไขนักเรียน</Button
       >{/if}
   </div>
-  <Tabs
-    label="ข้อมูลนักเรียน"
-    bind:value={tab}
-    tabs={[
-      { value: 'overview', label: 'ภาพรวม', panelId: 'student-overview' },
-      { value: 'guardians', label: 'ผู้ปกครอง', panelId: 'student-guardians' },
-      { value: 'enrollment', label: 'การลงทะเบียน', panelId: 'student-enrollment' },
-    ]}
-  />
-  {#each ['overview', 'guardians', 'enrollment'].filter((value) => value !== tab) as inactive (inactive)}<div
+  <Tabs label="ข้อมูลนักเรียน" bind:value={tab} {tabs} />
+  {#each tabs.map((t) => t.value).filter((value) => value !== tab) as inactive (inactive)}<div
       hidden
       role="tabpanel"
       id={`student-${inactive}`}
@@ -209,7 +224,13 @@
       <p class="muted">
         ผู้ปกครองหนึ่งคนเชื่อมโยงกับนักเรียนหลายคนได้ การนำออกไม่ลบประวัติผู้ปกครอง
       </p>
-    {:else}<div class="row between">
+    {:else if tab === 'attendance' && canReadAttendance}{#key selected.id}<StudentAttendance
+          studentId={selected.id}
+        />{/key}
+    {:else if tab === 'billing' && canReadBilling}{#key selected.id}<StudentBilling
+          studentId={selected.id}
+        />{/key}
+    {:else if tab === 'enrollment'}<div class="row between">
         <h2>ประวัติการลงทะเบียน</h2>
         {#if canEdit}<Button
             disabled={!selected.data.active || selected.data.status !== 'studying'}

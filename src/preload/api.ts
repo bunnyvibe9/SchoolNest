@@ -45,6 +45,7 @@ export const schoolApi: SchoolApi = {
     save: (data) => ipcRenderer.invoke('assessment:save', data),
   },
   attendance: {
+    history: (input) => ipcRenderer.invoke('attendance:history', input),
     courses: (input) => ipcRenderer.invoke('attendance:courses', input),
     findAll: (data) => ipcRenderer.invoke('attendance:list', data),
     slots: (data) => ipcRenderer.invoke('attendance:slots', data),

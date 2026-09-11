@@ -273,6 +273,23 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
         return r.success ? r.data.total : -1
       }),
     ).toBe(2)
+    await page.getByRole('link', { name: 'นักเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'ดูข้อมูล', exact: true }).click()
+    await expect(page.getByRole('tab', { name: 'การเข้าเรียน', exact: true })).toHaveCount(0)
+    await page.getByRole('tab', { name: 'การเงิน', exact: true }).click()
+    await expect(
+      page.getByRole('button', { name: 'ดู INV-2026-000001', exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'ดู INV-2026-000001', exact: true }).click()
+    await expect(page.getByText('เหตุผลยกเลิก: ออกเอกสารทดสอบผิด', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'กลับประวัติการเงิน', exact: true }).click()
+    await page
+      .getByRole('combobox', { name: 'ประเภทประวัติการเงิน', exact: true })
+      .selectOption('payments')
+    await page.getByRole('button', { name: 'ดู RCPT-2026-000001', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'INV-2026-000002', exact: true })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.screenshot({ path: 'test-results/student-billing-history.png' })
     expect(errors).toEqual([])
   } finally {
     await app.evaluate(({ BrowserWindow }) => {

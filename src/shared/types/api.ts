@@ -46,6 +46,8 @@ import type {
 import type {
   AttendanceSummary,
   AttendanceDetails,
+  StudentAttendanceInput,
+  StudentAttendanceItem,
   AttendanceListInput,
   AttendanceCreateInput,
   AttendanceSaveInput,
@@ -149,6 +151,9 @@ export interface SchoolApi {
     save(input: AssessmentSaveInput): Promise<AppResult<AssessmentItem>>
   }
   attendance: {
+    history(
+      input: StudentAttendanceInput,
+    ): Promise<AppResult<{ items: StudentAttendanceItem[]; total: number }>>
     courses(
       input: AttendanceListInput,
     ): Promise<AppResult<{ items: { id: string; label: string }[]; total: number }>>

@@ -367,6 +367,18 @@ test('manages academics, attendance, assessments and finalized grades through de
     await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.screenshot({ path: 'test-results/attendance-adhoc-dark.png' })
+    await page.getByRole('link', { name: 'นักเรียน', exact: true }).click()
+    await page
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'AT001', exact: true }) })
+      .getByRole('button', { name: 'ดูข้อมูล', exact: true })
+      .click()
+    await expect(page.getByRole('tab', { name: 'การเงิน', exact: true })).toHaveCount(0)
+    await page.getByRole('tab', { name: 'การเข้าเรียน', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'มาเรียน', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('cell', { name: /AT002/ })).toHaveCount(0)
+    await page.screenshot({ path: 'test-results/student-attendance-history.png' })
     expect(errors).toEqual([])
   } finally {
     await app.close()

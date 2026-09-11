@@ -12,6 +12,8 @@ import { assertRule, owned } from './academic-rules'
 import { schoolDate } from './enrollment-rules'
 import { occursOnWeekday } from './timetable-rules'
 import {
+  studentAttendanceSchema,
+  type StudentAttendanceInput,
   attendanceListSchema,
   attendanceCreateSchema,
   attendanceSaveSchema,
@@ -50,6 +52,14 @@ export class AttendanceService {
     return new AttendanceRepository(this.db).list(
       user.schoolId,
       attendanceListSchema.parse(raw),
+      employeeId,
+    )
+  }
+  history(senderId: number, raw: StudentAttendanceInput) {
+    const { user, employeeId } = this.scope(senderId, 'attendance.read')
+    return new AttendanceRepository(this.db).history(
+      user.schoolId,
+      studentAttendanceSchema.parse(raw),
       employeeId,
     )
   }

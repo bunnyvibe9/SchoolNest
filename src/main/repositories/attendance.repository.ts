@@ -7,7 +7,11 @@ import { course, classroom, subject } from '../database/schema/teaching'
 import { student, enrollment, classroomHistory } from '../database/schema/student'
 import { semester, academicYear } from '../database/schema/academic'
 import { timetable } from '../database/schema/timetable'
-import type { AttendanceListInput, AttendanceSaveInput } from '../../shared/schemas/attendance'
+import type {
+  StudentAttendanceInput,
+  AttendanceListInput,
+  AttendanceSaveInput,
+} from '../../shared/schemas/attendance'
 import { search } from './search'
 export function attendanceScope(id: AnySQLiteColumn, employeeId?: string) {
   return employeeId
@@ -48,6 +52,44 @@ export class AttendanceRepository {
       page: input.page,
       pageSize: input.pageSize,
     }
+  }
+  history(schoolId: string, input: StudentAttendanceInput, employeeId?: string) {
+    const where = and(
+      eq(course.schoolId, schoolId),
+      attendanceScope(course.id, employeeId),
+      eq(attendanceRecord.studentId, input.studentId),
+      input.date ? eq(attendanceSession.date, input.date) : undefined,
+      input.status ? eq(attendanceSession.status, input.status) : undefined,
+      search([attendanceSession.label, attendanceRecord.note], input.search),
+    )
+    const items = this.db
+      .select({
+        ...getTableColumns(attendanceSession),
+        studentCode: attendanceRecord.studentCode,
+        studentName: attendanceRecord.studentName,
+        studentStatus: attendanceRecord.status,
+        note: attendanceRecord.note,
+      })
+      .from(attendanceSession)
+      .innerJoin(course, eq(course.id, attendanceSession.courseId))
+      .innerJoin(attendanceRecord, eq(attendanceRecord.sessionId, attendanceSession.id))
+      .where(where)
+      .orderBy(
+        sql`${attendanceSession.date} DESC`,
+        attendanceSession.startTime,
+        attendanceSession.id,
+      )
+      .limit(input.pageSize)
+      .offset((input.page - 1) * input.pageSize)
+      .all()
+    const total = this.db
+      .select({ n: count() })
+      .from(attendanceSession)
+      .innerJoin(course, eq(course.id, attendanceSession.courseId))
+      .innerJoin(attendanceRecord, eq(attendanceRecord.sessionId, attendanceSession.id))
+      .where(where)
+      .get()!.n
+    return { items, total }
   }
   slots(schoolId: string, input: AttendanceListInput, employeeId?: string) {
     const where = and(

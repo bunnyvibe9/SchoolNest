@@ -1,3 +1,5 @@
+import { BillingService } from '../src/main/services/billing.service'
+import { PaymentService } from '../src/main/services/payment.service'
 import { timetable } from '../src/main/database/schema/timetable'
 import { seedAttendance } from '../scripts/seed-attendance'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
@@ -72,6 +74,22 @@ it('snapshots the dated roster, keeps unmarked distinct from absent and enforces
   })
   expect(draft.entries[0]!.status).toBe('absent')
   expect(draft.entries[1]!.status).toBeNull()
+  const history = service.history(1, { ...query, studentId: draft.entries[0]!.studentId })
+  expect(history.total).toBe(1)
+  expect(history.items[0]).toMatchObject({
+    id: draft.id,
+    studentStatus: 'absent',
+    studentCode: draft.entries[0]!.studentCode,
+  })
+  expect(history.items[0]).not.toHaveProperty('entries')
+  expect(
+    service.history(1, { ...query, studentId: draft.entries[1]!.studentId }).items[0]!
+      .studentStatus,
+  ).toBeNull()
+  expect(
+    service.history(1, { ...query, studentId: draft.entries[0]!.studentId, status: 'saved' }).total,
+  ).toBe(0)
+  expect(service.history(1, { ...query, studentId: randomUUID() }).total).toBe(0)
   expect(() =>
     service.save(1, { id: draft.id, expectedUpdatedAt: draft.updatedAt, entries, complete: true }),
   ).toThrow('ทุกคน')
@@ -111,6 +129,17 @@ it('snapshots the dated roster, keeps unmarked distinct from absent and enforces
   const replacement = service.create(1, { timetableId: slot.id, date })
   expect(replacement.id).not.toBe(session.id)
   expect(service.list(1, query).total).toBe(2)
+  const pagedHistory = service.history(1, {
+    ...query,
+    studentId: session.entries[0]!.studentId,
+    pageSize: 1,
+  })
+  expect(pagedHistory.items).toHaveLength(1)
+  expect(pagedHistory.total).toBe(2)
+  expect(
+    service.history(1, { ...query, studentId: session.entries[0]!.studentId, status: 'cancelled' })
+      .items[0]!.studentStatus,
+  ).toBe('absent')
 })
 it('retains names after student edits and protects snapshots against backdated enrollment changes', () => {
   const session = service.create(1, { timetableId: slot.id, date }),
@@ -229,6 +258,19 @@ it('scopes reads, slot selection and writes to course teachers or the homeroom t
   })!
   const other = service.create(1, { timetableId: foreignSlot.id, date: '2026-06-02' })
   expect(() => service.get(2, other.id)).toThrow('ไม่พบคาบเรียน')
+  expect(
+    service
+      .history(2, { ...query, studentId: other.entries[0]!.studentId })
+      .items.some((row) => row.id === other.id),
+  ).toBe(false)
+  expect(
+    service
+      .history(2, { ...query, studentId: session.entries[0]!.studentId })
+      .items.map((row) => row.id),
+  ).toContain(session.id)
+  expect(() =>
+    service.history(99, { ...query, studentId: session.entries[0]!.studentId }),
+  ).toThrow()
   expect(service.list(2, query).total).toBe(1)
   expect(() => service.create(2, { timetableId: foreignSlot.id, date: '2026-06-09' })).toThrow(
     'ไม่พบตารางเรียน',
@@ -399,6 +441,27 @@ it('records off-timetable attendance without weakening overlaps, roster history 
   expect(cancelled.creationNote).toBe(input.creationNote)
   expect(cancelled.entries).toEqual(saved.entries)
   expect(service.create(1, input).id).not.toBe(session.id)
+})
+it('does not turn student profile access into attendance or finance history access', async () => {
+  const session = service.create(1, { timetableId: slot.id, date }),
+    roles = new RoleService(connection.db, auth)
+  roles.save(1, {
+    code: 'profile_reader',
+    name: 'Profile reader',
+    grants: [{ code: 'student.read', scope: 'school' }],
+  })
+  await new UserService(connection.db, auth).create(1, {
+    username: 'history.reader',
+    password: 'history reader test password',
+    email: '',
+    roleIds: [roles.list(1).find((r) => r.code === 'profile_reader')!.id],
+  })
+  await auth.login(2, { username: 'history.reader', password: 'history reader test password' })
+  const studentId = session.entries[0]!.studentId
+  expect(students.get(2, studentId).id).toBe(studentId)
+  expect(() => service.history(2, { ...query, studentId })).toThrow()
+  expect(() => new BillingService(connection.db, auth).list(2, { ...query, studentId })).toThrow()
+  expect(() => new PaymentService(connection.db, auth).list(2, { ...query, studentId })).toThrow()
 })
 it('validates ad-hoc attendance dates, times, creation reasons and scoped course IDs', () => {
   const input = {
