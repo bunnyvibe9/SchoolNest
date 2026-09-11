@@ -91,7 +91,7 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
     await dialog.getByRole('button', { name: 'บันทึกการลงทะเบียน', exact: true }).click()
     await expect(page.getByRole('cell', { name: 'ป.1/2', exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/student-enrollment.png' })
-    await page.getByRole('button', { name: 'แก้ไขการย้ายล่าสุด', exact: true }).click()
+    await page.getByRole('button', { name: 'แก้ไขประวัติการย้าย', exact: true }).click()
     dialog = page.getByRole('dialog')
     await expect(dialog.getByLabel('มีผลตั้งแต่วันที่')).toHaveValue('2026-06-01')
     await dialog.getByLabel('มีผลตั้งแต่วันที่').fill('2026-06-03')
@@ -101,6 +101,14 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
     await dialog.getByRole('button', { name: 'ยืนยันแก้ไขการย้ายห้อง', exact: true }).click()
     await expect(page.getByRole('cell', { name: '2026-06-03', exact: true })).toHaveCount(2)
     await expect(page.getByRole('cell', { name: 'แก้วันย้ายตามเอกสาร', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'ย้ายห้องเรียน', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog
+      .getByRole('combobox', { name: 'ห้องเรียน', exact: true })
+      .selectOption({ label: 'P1-1 ป.1/1 2569' })
+    await dialog.getByLabel('มีผลตั้งแต่วันที่').fill('2026-06-15')
+    await dialog.getByLabel('เหตุผล').fill('ย้ายกลับห้องเดิม')
+    await dialog.getByRole('button', { name: 'บันทึกการลงทะเบียน', exact: true }).click()
     await page.getByRole('button', { name: 'สิ้นสุดการลงทะเบียน', exact: true }).click()
     dialog = page.getByRole('dialog')
     await dialog.getByLabel('สิ้นสุดตั้งแต่วันที่').fill('2026-07-01')
@@ -108,6 +116,26 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
     await dialog.getByLabel('เหตุผล').fill('ย้ายโรงเรียน')
     await dialog.getByRole('button', { name: 'ยืนยันสิ้นสุดการลงทะเบียน', exact: true }).click()
     await expect(page.getByText('ถอนการลงทะเบียน', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'แก้ไขประวัติการย้าย', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog
+      .getByLabel('รายการย้ายที่ต้องการแก้ไข')
+      .selectOption({ label: '2026-06-03 · ป.1/2' })
+    await expect(dialog.getByLabel('มีผลตั้งแต่วันที่')).toHaveValue('2026-06-03')
+    await dialog.getByLabel('มีผลตั้งแต่วันที่').fill('2026-06-05')
+    await dialog.getByLabel('เหตุผล').fill('แก้รายการก่อนหน้าโดยไม่เปิดการลงทะเบียน')
+    page.once('dialog', (confirmation) => void confirmation.dismiss())
+    await dialog
+      .getByLabel('รายการย้ายที่ต้องการแก้ไข')
+      .selectOption({ label: '2026-06-15 · ป.1/1' })
+    await expect(
+      dialog.getByLabel('รายการย้ายที่ต้องการแก้ไข').locator('option:checked'),
+    ).toContainText('2026-06-03')
+    await expect(dialog.getByLabel('มีผลตั้งแต่วันที่')).toHaveValue('2026-06-05')
+    await page.screenshot({ path: 'test-results/historical-transfer-correction.png' })
+    await dialog.getByRole('button', { name: 'ยืนยันแก้ไขการย้ายห้อง', exact: true }).click()
+    await expect(page.getByText('ถอนการลงทะเบียน', { exact: true })).toBeVisible()
+    await expect(page.getByRole('cell', { name: '2026-06-05', exact: true })).toHaveCount(2)
     await page.getByRole('button', { name: 'เปิดการลงทะเบียนอีกครั้ง', exact: true }).click()
     dialog = page.getByRole('dialog')
     await expect(dialog.getByText(/2026-07-01/)).toBeVisible()
@@ -176,8 +204,9 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
           {
             status: 'withdrawn',
             history: [
-              { endDate: '2026-06-03' },
-              { startDate: '2026-06-03', endDate: '2026-07-01' },
+              { endDate: '2026-06-05' },
+              { startDate: '2026-06-05', endDate: '2026-06-15' },
+              { startDate: '2026-06-15', endDate: '2026-07-01' },
             ],
           },
         ],

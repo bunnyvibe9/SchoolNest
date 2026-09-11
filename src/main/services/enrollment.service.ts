@@ -33,11 +33,16 @@ export class EnrollmentService {
     yearId: string,
     roomId: string,
     start: string,
-    options: { allowYearEnd?: boolean; excludeEnrollmentId?: string; endExclusive?: string } = {},
+    options: {
+      allowYearEnd?: boolean
+      excludeEnrollmentId?: string
+      endExclusive?: string
+      historical?: boolean
+    } = {},
   ) {
     const academics = new AcademicRepository(db),
-      year = owned(academics.year(yearId), schoolId, true),
-      room = owned(academics.room(roomId), schoolId, true)
+      year = owned(academics.year(yearId), schoolId, !options.historical),
+      room = owned(academics.room(roomId), schoolId, !options.historical)
     assertRule(room.academicYearId === year.id, 'ห้องเรียนและปีการศึกษาต้องตรงกัน')
     assertRule(
       start >= year.startDate &&
@@ -134,10 +139,26 @@ export class EnrollmentService {
       input.id,
       input.expectedUpdatedAt,
       (db, r, record, history, now, schoolId) => {
-        const previous = new StudentRepository(db).history(record.id).at(-2)
+        const rows = new StudentRepository(db).history(record.id),
+          index = rows.findIndex((row) => row.id === history.id),
+          previous = rows[index - 1],
+          next = rows[index + 1]
         assertRule(
-          history.id === input.historyId && !!previous && previous.endDate === history.startDate,
-          'แก้ไขได้เฉพาะการย้ายห้องล่าสุดที่ต่อเนื่องกัน',
+          !!previous &&
+            previous.endDate === history.startDate &&
+            (!next || history.endDate === next.startDate),
+          'ต้องเลือกการย้ายห้องที่มีประวัติก่อนหน้าและช่วงวันที่ต่อเนื่องกัน',
+        )
+        const year = owned(new AcademicRepository(db).year(record.academicYearId), schoolId),
+          endExclusive = history.endDate ?? nextDate(year.endDate),
+          historical = endExclusive <= schoolDate()
+        assertRule(
+          input.startDate < endExclusive,
+          'วันย้ายต้องก่อนการย้ายถัดไปหรือวันสิ้นสุดการลงทะเบียน',
+        )
+        assertRule(
+          !next || input.classroomId !== next.classroomId,
+          'กรุณาเลือกห้องที่ต่างจากห้องถัดไป',
         )
         assertRule(input.startDate > previous.startDate, 'วันย้ายต้องหลังวันเริ่มต้นห้องก่อนหน้า')
         assertRule(
@@ -150,6 +171,8 @@ export class EnrollmentService {
         )
         this.target(db, schoolId, record.academicYearId, input.classroomId, input.startDate, {
           excludeEnrollmentId: record.id,
+          endExclusive,
+          historical,
         })
         if (input.startDate > history.startDate)
           this.target(
@@ -158,10 +181,13 @@ export class EnrollmentService {
             record.academicYearId,
             previous.classroomId,
             history.startDate,
-            { excludeEnrollmentId: record.id, endExclusive: input.startDate },
+            {
+              excludeEnrollmentId: record.id,
+              endExclusive: input.startDate,
+              historical: input.startDate <= schoolDate(),
+            },
           )
-        const year = owned(new AcademicRepository(db).year(record.academicYearId), schoolId, true),
-          from = input.startDate < history.startDate ? input.startDate : history.startDate,
+        const from = input.startDate < history.startDate ? input.startDate : history.startDate,
           until = input.startDate > history.startDate ? input.startDate : history.startDate
         const ranges = [
           { room: previous.classroomId, from, until },
@@ -171,9 +197,9 @@ export class EnrollmentService {
                 {
                   room: history.classroomId,
                   from: history.startDate,
-                  until: nextDate(year.endDate),
+                  until: endExclusive,
                 },
-                { room: input.classroomId, from: input.startDate, until: nextDate(year.endDate) },
+                { room: input.classroomId, from: input.startDate, until: endExclusive },
               ]),
         ]
         for (const range of ranges) {
@@ -209,6 +235,7 @@ export class EnrollmentService {
           },
         }
       },
+      input.historyId,
     )
   }
   end(senderId: number, raw: EnrollmentEndInput) {
@@ -319,6 +346,7 @@ export class EnrollmentService {
       now: string,
       schoolId: string,
     ) => { action: string; before: Record<string, unknown>; after: Record<string, unknown> },
+    historyId?: string,
   ) {
     const { user } = this.auth.authorize(senderId, 'student.update')
     return this.db.transaction(
@@ -329,9 +357,15 @@ export class EnrollmentService {
         if (!record || !students.find(record.studentId, user.schoolId, schoolDate()))
           throw new AppError('NOT_FOUND', 'ไม่พบการลงทะเบียนในโรงเรียนนี้')
         assertRule(record.updatedAt === version, 'ข้อมูลถูกเปลี่ยนแล้ว กรุณาโหลดใหม่')
-        assertRule(record.status === 'active', 'การลงทะเบียนสิ้นสุดแล้ว')
-        const history = students.history(id).at(-1)
-        assertRule(!!history && history.endDate === null, 'ไม่พบประวัติห้องเรียนที่เปิดอยู่')
+        const rows = students.history(id),
+          last = rows.at(-1)
+        assertRule(
+          !!last && last.endDate === record.endDate,
+          'ประวัติห้องเรียนไม่ตรงกับสถานะการลงทะเบียน',
+        )
+        if (!historyId) assertRule(record.status === 'active', 'การลงทะเบียนสิ้นสุดแล้ว')
+        const history = historyId ? rows.find((row) => row.id === historyId) : last
+        assertRule(!!history, 'ไม่พบประวัติห้องเรียนในการลงทะเบียนนี้')
         const now = new Date(Math.max(Date.now(), Date.parse(record.updatedAt) + 1)).toISOString()
         const audit = operation(db, r, record, history, now, user.schoolId)
         new AuditRepository(db).append(

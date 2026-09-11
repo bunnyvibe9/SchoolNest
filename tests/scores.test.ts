@@ -158,6 +158,71 @@ it('protects only score roster dates affected by a transfer correction', () => {
     service.create(1, { assessmentId: affected.assessmentId, rosterDate: '2026-06-03' }).entries,
   ).toHaveLength(10)
 })
+it('protects affected scores but not the next-interval boundary when correcting a closed historical transfer', () => {
+  const first = service.create(1, {
+      assessmentId: service.book(1, courseId).assessments[0]!.id,
+      rosterDate,
+    }),
+    pupil = first.entries[0]!,
+    record = students.get(1, pupil.studentId).enrollments[0]!,
+    a = record.history[0]!.classroomId,
+    rooms = academics.list(1, 'classroom', query).items.filter((r) => r.id !== a),
+    b = rooms[0]!.id,
+    c = rooms[1]!.id
+  enrollments.transfer(1, {
+    id: record.id,
+    expectedUpdatedAt: record.updatedAt,
+    classroomId: b,
+    startDate: '2026-06-02',
+    reason: 'first',
+  })
+  enrollments.transfer(1, {
+    id: record.id,
+    expectedUpdatedAt: students.get(1, pupil.studentId).enrollments[0]!.updatedAt,
+    classroomId: a,
+    startDate: '2026-06-04',
+    reason: 'return',
+  })
+  enrollments.end(1, {
+    id: record.id,
+    expectedUpdatedAt: students.get(1, pupil.studentId).enrollments[0]!.updatedAt,
+    endDate: '2026-06-06',
+    status: 'completed',
+    reason: 'closed',
+  })
+  const offerings = academics
+      .list(1, 'course', query)
+      .items.filter((r) => r.kind === 'course' && r.data.classroomId === c),
+    assessmentId = service.book(1, offerings[0]!.id).assessments[0]!.id,
+    target = service.create(1, { assessmentId, rosterDate: '2026-06-03' }),
+    boundary = service.create(1, {
+      assessmentId: service.book(1, offerings[1]!.id).assessments[0]!.id,
+      rosterDate: '2026-06-04',
+    }),
+    before = students.get(1, pupil.studentId).enrollments[0]!,
+    input = {
+      id: before.id,
+      expectedUpdatedAt: before.updatedAt,
+      historyId: before.history[1]!.id,
+      classroomId: c,
+      startDate: '2026-06-02',
+      reason: 'correct room',
+    }
+  expect(() => enrollments.correctTransfer(1, input)).toThrow('ใบคะแนน')
+  service.cancel(1, {
+    id: target.id,
+    expectedUpdatedAt: target.updatedAt,
+    reason: 'correct roster',
+  })
+  enrollments.correctTransfer(1, input)
+  expect(service.get(1, boundary.id)).toEqual(boundary)
+  expect(service.get(1, target.id).entries).toHaveLength(10)
+  expect(service.create(1, { assessmentId, rosterDate: '2026-06-03' }).entries).toHaveLength(11)
+  expect(students.get(1, pupil.studentId).enrollments[0]).toMatchObject({
+    status: 'completed',
+    endDate: '2026-06-06',
+  })
+})
 it('keeps zero distinct from blank and enforces exact rosters, score bounds and stale versions', () => {
   const a = service.book(1, courseId).assessments[0]!,
     sheet = service.create(1, { assessmentId: a.id, rosterDate })

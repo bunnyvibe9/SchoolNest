@@ -4,7 +4,7 @@
   import AcademicPicker from './AcademicPicker.svelte'
   import FormControl from '../ui/FormControl.svelte'
   import Button from '../ui/Button.svelte'
-  import { dirty } from '../../stores/navigation'
+  import { dirty, allowLeave } from '../../stores/navigation'
   import { unwrap, message } from '../../utils/result'
   let {
     studentId,
@@ -21,6 +21,11 @@
     oncancel: () => void
     saving?: boolean
   } = $props()
+  let historyId = $state(untrack(() => existing?.history.at(-1)?.id ?? ''))
+  const chosen = $derived(existing?.history.find((h) => h.id === historyId)),
+    previous = $derived(
+      existing?.history[(existing?.history.findIndex((h) => h.id === historyId) ?? 0) - 1],
+    )
   let yearId = $state(untrack(() => existing?.academicYearId ?? '')),
     classroomId = $state(
       untrack(() =>
@@ -65,7 +70,7 @@
           await window.school.enrollments.correctTransfer({
             id: existing.id,
             expectedUpdatedAt: existing.updatedAt,
-            historyId: existing.history.at(-1)!.id,
+            historyId,
             classroomId,
             startDate: date,
             reason,
@@ -101,10 +106,36 @@
 
 <form class="stack" onsubmit={save} oninput={() => dirty.set(true)}>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if mode === 'correct-transfer'}<p class="muted">
-      แก้ไขเฉพาะการย้ายล่าสุดจาก {existing?.history.at(-2)?.classroomName} ไป {existing?.history.at(
-        -1,
-      )?.classroomName} วันที่ {existing?.history.at(-1)?.startDate} ระบบตรวจความจุและคาบเช็กชื่อ/ใบคะแนนที่ได้รับผลกระทบ
+  {#if mode === 'correct-transfer'}<FormControl
+      id="transfer-history"
+      label="รายการย้ายที่ต้องการแก้ไข"
+      required
+      ><select
+        class="control"
+        id="transfer-history"
+        value={historyId}
+        disabled={saving}
+        oninput={(event) => event.stopPropagation()}
+        onchange={(event) => {
+          if (!allowLeave()) {
+            event.currentTarget.value = historyId
+            return
+          }
+          historyId = event.currentTarget.value
+          const row = existing!.history.find((h) => h.id === historyId)!
+          classroomId = row.classroomId
+          date = row.startDate
+          reason = ''
+          error = ''
+        }}
+        >{#each existing?.history.slice(1) ?? [] as row (row.id)}<option value={row.id}
+            >{row.startDate} · {row.classroomName}</option
+          >{/each}</select
+      ></FormControl
+    >
+    <p class="muted">
+      แก้การย้ายจาก {previous?.classroomName} ไป {chosen?.classroomName} วันที่ {chosen?.startDate} ถึง
+      {chosen?.endDate ?? 'สิ้นปีการศึกษา'} โดยไม่เปลี่ยนรายการถัดไปหรือสถานะการลงทะเบียน ระบบตรวจความจุและคาบเช็กชื่อ/ใบคะแนนที่ได้รับผลกระทบ
       พร้อมเก็บค่าเดิมในบันทึกตรวจสอบ
     </p>{/if}
   {#if mode === 'create'}<FormControl id="enrollment-year" label="ปีการศึกษา" required
@@ -132,6 +163,7 @@
         label="ห้องเรียน"
         value={classroomId}
         parentId={yearId || undefined}
+        includeInactive={mode === 'correct-transfer'}
         required
         disabled={saving || !yearId}
         onchange={(id) => {

@@ -255,12 +255,13 @@
                   withdrawn: 'ถอนการลงทะเบียน',
                 }[e.status]}
                 tone={e.status === 'active' ? 'success' : 'neutral'}
-              />{#if canEdit && e.status === 'active'}{#if e.history.length > 1}<Button
-                    variant="default"
-                    onclick={() => enrollmentAction('correct-transfer', e)}
-                    >แก้ไขการย้ายล่าสุด</Button
-                  >{/if}<Button variant="default" onclick={() => enrollmentAction('transfer', e)}
-                  >ย้ายห้องเรียน</Button
+              />{#if canEdit && e.history.length > 1}<Button
+                  variant="default"
+                  onclick={() => enrollmentAction('correct-transfer', e)}
+                  >แก้ไขประวัติการย้าย</Button
+                >{/if}{#if canEdit && e.status === 'active'}<Button
+                  variant="default"
+                  onclick={() => enrollmentAction('transfer', e)}>ย้ายห้องเรียน</Button
                 ><Button variant="danger" onclick={() => enrollmentAction('end', e)}
                   >สิ้นสุดการลงทะเบียน</Button
                 >{:else if canEdit}<Button
@@ -358,7 +359,7 @@
       : enrollmentMode === 'reopen'
         ? 'เปิดการลงทะเบียนอีกครั้ง'
         : enrollmentMode === 'correct-transfer'
-          ? 'แก้ไขการย้ายล่าสุด'
+          ? 'แก้ไขประวัติการย้าย'
           : 'สิ้นสุดการลงทะเบียน'}
   beforeClose={() => !saving && allowLeave()}
   >{#if enrollmentOpen && selected}<EnrollmentEditor
