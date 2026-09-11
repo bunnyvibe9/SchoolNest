@@ -74,6 +74,7 @@ import type {
   EnrollmentEndInput,
   EnrollmentReopenInput,
   EnrollmentCorrectTransferInput,
+  EnrollmentCancelTransferInput,
 } from '../schemas/student'
 import type { AppResult } from './result'
 import type { LoginInput, SetupInput } from '../schemas/setup'
@@ -197,6 +198,7 @@ export interface SchoolApi {
     ): Promise<AppResult<Page<{ id: string; label: string }>>>
   }
   enrollments: {
+    cancelTransfer(input: EnrollmentCancelTransferInput): Promise<AppResult<null>>
     correctTransfer(input: EnrollmentCorrectTransferInput): Promise<AppResult<null>>
     reopen(input: EnrollmentReopenInput): Promise<AppResult<null>>
     create(input: EnrollmentCreateInput): Promise<AppResult<string>>

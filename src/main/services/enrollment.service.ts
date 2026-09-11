@@ -11,6 +11,8 @@ import { owned, assertRule } from './academic-rules'
 import { AppError } from '../utils/errors'
 import { nextDate, peakOccupancy, schoolDate } from './enrollment-rules'
 import {
+  enrollmentCancelTransferSchema,
+  type EnrollmentCancelTransferInput,
   enrollmentCorrectTransferSchema,
   type EnrollmentCorrectTransferInput,
   enrollmentReopenSchema,
@@ -57,6 +59,73 @@ export class EnrollmentService {
       peakOccupancy(intervals, start, options.endExclusive ?? nextDate(year.endDate)) <
         room.capacity,
       'ห้องเรียนเต็มในช่วงวันที่เลือก',
+    )
+  }
+  private unchangedRosters(db: SchoolDatabase, room: string, from: string, until: string) {
+    if (from === until) return
+    const last = new Date(Date.parse(`${until}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
+    assertRule(
+      !new AttendanceRepository(db).hasRoomSessions(room, from, last),
+      'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนแก้ไขประวัติ',
+    )
+    assertRule(
+      !new ScoresRepository(db).hasRoomSheets(room, from, until),
+      'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนแก้ไขประวัติ',
+    )
+  }
+  cancelTransfer(senderId: number, raw: EnrollmentCancelTransferInput) {
+    const input = enrollmentCancelTransferSchema.parse(raw)
+    return this.change(
+      senderId,
+      input.id,
+      input.expectedUpdatedAt,
+      (db, r, record, history, now, schoolId) => {
+        const rows = new StudentRepository(db).history(record.id),
+          index = rows.findIndex((row) => row.id === history.id),
+          previous = rows[index - 1],
+          next = rows[index + 1]
+        assertRule(
+          !!previous &&
+            previous.endDate === history.startDate &&
+            (!next || history.endDate === next.startDate),
+          'ยกเลิกได้เฉพาะการย้ายห้องที่มีประวัติก่อนหน้าและช่วงวันที่ต่อเนื่องกัน',
+        )
+        const year = owned(new AcademicRepository(db).year(record.academicYearId), schoolId),
+          until = history.endDate ?? nextDate(year.endDate)
+        if (previous.classroomId !== history.classroomId) {
+          this.target(
+            db,
+            schoolId,
+            record.academicYearId,
+            previous.classroomId,
+            history.startDate,
+            {
+              excludeEnrollmentId: record.id,
+              endExclusive: until,
+              historical: until <= schoolDate(),
+            },
+          )
+          for (const room of [previous.classroomId, history.classroomId])
+            this.unchangedRosters(db, room, history.startDate, until)
+        }
+        r.cancelTransfer(history.id, input.reason, now)
+        r.closeHistory(previous.id, history.endDate, now)
+        r.update(record.id, now)
+        return {
+          action: 'enrollment.cancel-transfer',
+          before: { previous, transfer: history },
+          after: {
+            previous: { ...previous, endDate: history.endDate, updatedAt: now },
+            transfer: {
+              ...history,
+              cancelledAt: now,
+              cancellationReason: input.reason,
+              updatedAt: now,
+            },
+          },
+        }
+      },
+      input.historyId,
     )
   }
   create(senderId: number, raw: EnrollmentCreateInput) {
@@ -202,20 +271,7 @@ export class EnrollmentService {
                 { room: input.classroomId, from: input.startDate, until: endExclusive },
               ]),
         ]
-        for (const range of ranges) {
-          if (range.from === range.until) continue
-          const last = new Date(Date.parse(`${range.until}T00:00:00Z`) - 86400000)
-            .toISOString()
-            .slice(0, 10)
-          assertRule(
-            !new AttendanceRepository(db).hasRoomSessions(range.room, range.from, last),
-            'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนแก้ไขประวัติ',
-          )
-          assertRule(
-            !new ScoresRepository(db).hasRoomSheets(range.room, range.from, range.until),
-            'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนแก้ไขประวัติ',
-          )
-        }
+        for (const range of ranges) this.unchangedRosters(db, range.room, range.from, range.until)
         r.closeHistory(previous.id, input.startDate, now)
         r.correctTransfer(history.id, input.classroomId, input.startDate, input.reason, now)
         r.update(record.id, now)

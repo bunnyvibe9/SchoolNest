@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, ne, isNull } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { enrollment, classroomHistory } from '../database/schema/student'
 import { academicYear } from '../database/schema/academic'
@@ -27,6 +27,7 @@ export class EnrollmentRepository {
       .where(
         and(
           eq(classroomHistory.classroomId, roomId),
+          isNull(classroomHistory.cancelledAt),
           excludeEnrollmentId ? ne(enrollment.id, excludeEnrollmentId) : undefined,
         ),
       )
@@ -51,7 +52,7 @@ export class EnrollmentRepository {
       .values({ id, enrollmentId, classroomId, startDate, reason, createdAt: now, updatedAt: now })
       .run()
   }
-  closeHistory(id: string, endDate: string, now: string) {
+  closeHistory(id: string, endDate: string | null, now: string) {
     this.db
       .update(classroomHistory)
       .set({ endDate, updatedAt: now })
@@ -67,6 +68,13 @@ export class EnrollmentRepository {
       .update(enrollment)
       .set({ ...end, updatedAt: now })
       .where(eq(enrollment.id, id))
+      .run()
+  }
+  cancelTransfer(id: string, reason: string, now: string) {
+    this.db
+      .update(classroomHistory)
+      .set({ cancelledAt: now, cancellationReason: reason, updatedAt: now })
+      .where(eq(classroomHistory.id, id))
       .run()
   }
   correctTransfer(

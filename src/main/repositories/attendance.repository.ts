@@ -219,6 +219,7 @@ export class AttendanceRepository {
           eq(student.schoolId, schoolId),
           eq(enrollment.academicYearId, yearId),
           eq(classroomHistory.classroomId, roomId),
+          isNull(classroomHistory.cancelledAt),
           lte(classroomHistory.startDate, date),
           or(isNull(classroomHistory.endDate), gt(classroomHistory.endDate, date)),
         ),

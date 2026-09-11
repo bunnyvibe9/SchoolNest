@@ -32,6 +32,10 @@ it('preserves populated attendance and foreign keys while making the timetable o
     copyFileSync(join(source, `${e.tag}.sql`), join(old, `${e.tag}.sql`))
   let db = openDatabase(filename, old)
   try {
+    // Temporary seed compatibility only; remove these before testing the real legacy upgrade.
+    db.sqlite.exec(
+      "ALTER TABLE student_classroom_history ADD COLUMN cancelled_at TEXT; ALTER TABLE student_classroom_history ADD COLUMN cancellation_reason TEXT NOT NULL DEFAULT ''",
+    )
     await new SetupService(db.db).complete(setupInput)
     let auth = new AuthService(new AuthRepository(db.db))
     await auth.login(1, setupInput.admin)
@@ -84,6 +88,26 @@ it('preserves populated attendance and foreign keys while making the timetable o
         )
         .run(id, pupil.studentId, pupil.enrollmentId, 'OLD-CODE', 'Old name', 'late', 'keep note')
     }
+    const legacyTransfer = randomUUID(),
+      otherRoom = academics
+        .list(1, 'classroom', query)
+        .items.find((r) => r.id !== course.classroomId)!.id
+    db.sqlite
+      .prepare('UPDATE student_classroom_history SET end_date=? WHERE enrollment_id=?')
+      .run('2026-06-02', pupil.enrollmentId)
+    db.sqlite
+      .prepare(
+        'INSERT INTO student_classroom_history (id,enrollment_id,classroom_id,start_date,reason,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
+      )
+      .run(legacyTransfer, pupil.enrollmentId, otherRoom, '2026-06-02', 'legacy transfer', now, now)
+    db.sqlite.exec(
+      'ALTER TABLE student_classroom_history DROP COLUMN cancelled_at; ALTER TABLE student_classroom_history DROP COLUMN cancellation_reason',
+    )
+    expect(
+      (db.sqlite.pragma('table_info(student_classroom_history)') as { name: string }[]).some(
+        (c) => c.name === 'cancelled_at',
+      ),
+    ).toBe(false)
     db.close()
     db = openDatabase(filename, source)
     auth = new AuthService(new AuthRepository(db.db))
@@ -118,6 +142,25 @@ it('preserves populated attendance and foreign keys while making the timetable o
     expect(upgradedTimetable.exceptions(1, { ...query, timetableId: slot.id }).items[0]).toEqual(
       exception,
     )
+    const studentService = new StudentService(db.db, auth),
+      legacyEnrollment = studentService.get(1, pupil.studentId).enrollments[0]!
+    expect(legacyEnrollment.history).toHaveLength(2)
+    expect(legacyEnrollment.cancelledHistory).toEqual([])
+    new EnrollmentService(db.db, auth).cancelTransfer(1, {
+      id: legacyEnrollment.id,
+      expectedUpdatedAt: legacyEnrollment.updatedAt,
+      historyId: legacyTransfer,
+      reason: 'migration cancellation',
+    })
+    const corrected = studentService.get(1, pupil.studentId).enrollments[0]!
+    expect(corrected.history).toHaveLength(1)
+    expect(corrected.cancelledHistory[0]).toMatchObject({
+      id: legacyTransfer,
+      reason: 'legacy transfer',
+      cancellationReason: 'migration cancellation',
+      startDate: '2026-06-02',
+      endDate: null,
+    })
     expect(db.sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
     expect(db.sqlite.pragma('foreign_key_check')).toEqual([])
     expect(db.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
@@ -127,6 +170,11 @@ it('preserves populated attendance and foreign keys while making the timetable o
     db.close()
     db = openDatabase(filename, source)
     expect(db.sqlite.prepare('SELECT count(*) AS n FROM attendance_record').get()).toEqual({ n: 2 })
+    expect(
+      db.sqlite
+        .prepare('SELECT cancellation_reason FROM student_classroom_history WHERE id=?')
+        .get(legacyTransfer),
+    ).toEqual({ cancellation_reason: 'migration cancellation' })
     expect(db.sqlite.prepare('SELECT id,mode FROM timetable_exception').get()).toEqual({
       id: exception.id,
       mode: 'cancel',

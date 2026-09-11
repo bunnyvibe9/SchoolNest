@@ -46,7 +46,9 @@
     canArchive = $state(false),
     enrollmentOpen = $state(false),
     currentEnrollment = $state<EnrollmentDetails | null>(null),
-    enrollmentMode = $state<'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer'>('create')
+    enrollmentMode = $state<
+      'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer' | 'cancel-transfer'
+    >('create')
   let request = 0,
     detailRequest = 0,
     alive = true
@@ -117,7 +119,7 @@
     }
   }
   function enrollmentAction(
-    mode: 'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer',
+    mode: 'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer' | 'cancel-transfer',
     existing: EnrollmentDetails | null = null,
   ) {
     enrollmentMode = mode
@@ -259,6 +261,8 @@
                   variant="default"
                   onclick={() => enrollmentAction('correct-transfer', e)}
                   >แก้ไขประวัติการย้าย</Button
+                ><Button variant="danger" onclick={() => enrollmentAction('cancel-transfer', e)}
+                  >ยกเลิกการย้าย</Button
                 >{/if}{#if canEdit && e.status === 'active'}<Button
                   variant="default"
                   onclick={() => enrollmentAction('transfer', e)}>ย้ายห้องเรียน</Button
@@ -277,7 +281,19 @@
             >{#snippet row(h)}<td>{h.classroomName}</td><td>{h.startDate}</td><td
                 >{h.endDate || 'สิ้นปีการศึกษา'}</td
               ><td>{h.reason}</td>{/snippet}</DataTable
-          >{#if e.reason}<p class="muted">
+          >{#if e.cancelledHistory.length}<h4>รายการย้ายที่ยกเลิก</h4>
+            <DataTable
+              caption={`รายการย้ายที่ยกเลิกปี ${e.yearName}`}
+              columns={['ห้องเดิมในรายการ', 'ช่วงเดิม', 'เหตุผลเดิม / เหตุผลยกเลิก']}
+              rows={e.cancelledHistory}
+              >{#snippet row(h)}<td>{h.classroomName}</td><td
+                  >{h.startDate} – {h.endDate ?? 'สิ้นปีการศึกษา'}</td
+                ><td class="history-note"
+                  >{h.reason}<br />{h.cancellationReason}<br /><span class="muted"
+                    >{h.cancelledAt} (UTC)</span
+                  ></td
+                >{/snippet}</DataTable
+            >{/if}{#if e.reason}<p class="muted">
               {e.status === 'active' ? 'เหตุผลเปิดอีกครั้ง' : 'เหตุผลสิ้นสุด'}: {e.reason}
             </p>{/if}
         </section>{:else}<p class="muted">ยังไม่มีการลงทะเบียนเรียน</p>{/each}
@@ -360,7 +376,9 @@
         ? 'เปิดการลงทะเบียนอีกครั้ง'
         : enrollmentMode === 'correct-transfer'
           ? 'แก้ไขประวัติการย้าย'
-          : 'สิ้นสุดการลงทะเบียน'}
+          : enrollmentMode === 'cancel-transfer'
+            ? 'ยกเลิกการย้าย'
+            : 'สิ้นสุดการลงทะเบียน'}
   beforeClose={() => !saving && allowLeave()}
   >{#if enrollmentOpen && selected}<EnrollmentEditor
       studentId={selected.id}
@@ -382,6 +400,11 @@
 >
 
 <style>
+  .history-note {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 400px;
+  }
   .status {
     max-width: 180px;
   }

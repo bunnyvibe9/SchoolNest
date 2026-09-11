@@ -70,6 +70,7 @@ export const schoolApi: SchoolApi = {
     guardianReferences: (data) => ipcRenderer.invoke('guardian:references', data),
   },
   enrollments: {
+    cancelTransfer: (input) => ipcRenderer.invoke('enrollment:cancel-transfer', input),
     correctTransfer: (input) => ipcRenderer.invoke('enrollment:correct-transfer', input),
     reopen: (input) => ipcRenderer.invoke('enrollment:reopen', input),
     create: (data) => ipcRenderer.invoke('enrollment:create', data),

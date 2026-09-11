@@ -128,14 +128,18 @@ export const classroomHistory = sqliteTable(
       .references(() => classroom.id, { onDelete: 'restrict' }),
     startDate: text('start_date').notNull(),
     endDate: text('end_date'),
+    cancelledAt: text('cancelled_at'),
+    cancellationReason: text('cancellation_reason').notNull().default(''),
     reason: text('reason').notNull().default(''),
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex('history_enrollment_start').on(t.enrollmentId, t.startDate),
+    uniqueIndex('history_enrollment_start')
+      .on(t.enrollmentId, t.startDate)
+      .where(sql`${t.cancelledAt} IS NULL`),
     uniqueIndex('history_open_enrollment')
       .on(t.enrollmentId)
-      .where(sql`${t.endDate} IS NULL`),
+      .where(sql`${t.endDate} IS NULL AND ${t.cancelledAt} IS NULL`),
     index('history_classroom_dates').on(t.classroomId, t.startDate, t.endDate),
     check('history_dates', sql`${t.endDate} IS NULL OR ${t.endDate} > ${t.startDate}`),
   ],

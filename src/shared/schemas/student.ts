@@ -87,6 +87,8 @@ export const enrollmentReopenSchema = z.strictObject({
   expectedUpdatedAt: z.iso.datetime(),
   reason: z.string().trim().min(1).max(1000),
 })
+export const enrollmentCancelTransferSchema = enrollmentReopenSchema.extend({ historyId: z.uuid() })
+export type EnrollmentCancelTransferInput = z.infer<typeof enrollmentCancelTransferSchema>
 export type EnrollmentReopenInput = z.infer<typeof enrollmentReopenSchema>
 export type StudentData = z.infer<typeof studentDataSchema>
 export type GuardianData = z.infer<typeof guardianDataSchema>
@@ -119,6 +121,10 @@ export interface EnrollmentDetails {
   updatedAt: string
   endDate: string | null
   reason: string
+  cancelledHistory: (EnrollmentDetails['history'][number] & {
+    cancelledAt: string | null
+    cancellationReason: string
+  })[]
   history: {
     id: string
     classroomId: string

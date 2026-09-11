@@ -11,6 +11,7 @@ import {
   enrollmentEndSchema,
   enrollmentReopenSchema,
   enrollmentCorrectTransferSchema,
+  enrollmentCancelTransferSchema,
 } from '../../shared/schemas/student'
 export function registerStudentIpc(
   handle: IpcRegistrar,
@@ -33,6 +34,9 @@ export function registerStudentIpc(
   )
   handle('enrollment:transfer', enrollmentTransferSchema, (input, senderId) =>
     enrollments.transfer(senderId, input),
+  )
+  handle('enrollment:cancel-transfer', enrollmentCancelTransferSchema, (input, sender) =>
+    enrollments.cancelTransfer(sender, input),
   )
   handle('enrollment:correct-transfer', enrollmentCorrectTransferSchema, (input, senderId) =>
     enrollments.correctTransfer(senderId, input),

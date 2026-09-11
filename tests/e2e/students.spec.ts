@@ -177,6 +177,20 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
     await dialog.getByLabel('แสดงในรายการที่เปิดใช้งาน').uncheck()
     await dialog.getByRole('button', { name: 'บันทึกนักเรียน', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'ยกเลิกการย้าย', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog
+      .getByLabel('รายการย้ายที่ต้องการยกเลิก')
+      .selectOption({ label: '2026-06-05 · ป.1/2' })
+    await dialog.getByLabel('เหตุผล').fill('ยกเลิกรายการย้ายที่บันทึกผิด')
+    await page.screenshot({ path: 'test-results/transfer-cancel.png' })
+    await dialog.getByRole('button', { name: 'ยืนยันยกเลิกการย้าย', exact: true }).click()
+    await expect(
+      page.getByRole('table', { name: 'รายการย้ายที่ยกเลิกปี 2569', exact: true }),
+    ).toContainText('ยกเลิกรายการย้ายที่บันทึกผิด')
+    await expect(page.getByText('ถอนการลงทะเบียน', { exact: true })).toBeVisible()
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.screenshot({ path: 'test-results/transfer-cancelled-dark.png' })
     expect(errors).toEqual([])
     await app.close()
     app = await launch()
@@ -204,9 +218,16 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
           {
             status: 'withdrawn',
             history: [
-              { endDate: '2026-06-05' },
-              { startDate: '2026-06-05', endDate: '2026-06-15' },
+              { endDate: '2026-06-15' },
               { startDate: '2026-06-15', endDate: '2026-07-01' },
+            ],
+            cancelledHistory: [
+              {
+                startDate: '2026-06-05',
+                endDate: '2026-06-15',
+                classroomName: 'ป.1/2',
+                cancellationReason: 'ยกเลิกรายการย้ายที่บันทึกผิด',
+              },
             ],
           },
         ],

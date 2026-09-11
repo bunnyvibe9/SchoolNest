@@ -16,7 +16,7 @@
   }: {
     studentId: string
     existing: EnrollmentDetails | null
-    mode: 'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer'
+    mode: 'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer' | 'cancel-transfer'
     onsaved: () => Promise<void>
     oncancel: () => void
     saving?: boolean
@@ -65,6 +65,15 @@
             reason,
           }),
         )
+      else if (existing && mode === 'cancel-transfer')
+        unwrap(
+          await window.school.enrollments.cancelTransfer({
+            id: existing.id,
+            expectedUpdatedAt: existing.updatedAt,
+            historyId,
+            reason,
+          }),
+        )
       else if (existing && mode === 'correct-transfer')
         unwrap(
           await window.school.enrollments.correctTransfer({
@@ -106,9 +115,11 @@
 
 <form class="stack" onsubmit={save} oninput={() => dirty.set(true)}>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if mode === 'correct-transfer'}<FormControl
+  {#if mode === 'correct-transfer' || mode === 'cancel-transfer'}<FormControl
       id="transfer-history"
-      label="รายการย้ายที่ต้องการแก้ไข"
+      label={mode === 'cancel-transfer'
+        ? 'รายการย้ายที่ต้องการยกเลิก'
+        : 'รายการย้ายที่ต้องการแก้ไข'}
       required
       ><select
         class="control"
@@ -133,11 +144,16 @@
           >{/each}</select
       ></FormControl
     >
-    <p class="muted">
-      แก้การย้ายจาก {previous?.classroomName} ไป {chosen?.classroomName} วันที่ {chosen?.startDate} ถึง
-      {chosen?.endDate ?? 'สิ้นปีการศึกษา'} โดยไม่เปลี่ยนรายการถัดไปหรือสถานะการลงทะเบียน ระบบตรวจความจุและคาบเช็กชื่อ/ใบคะแนนที่ได้รับผลกระทบ
-      พร้อมเก็บค่าเดิมในบันทึกตรวจสอบ
-    </p>{/if}
+    {#if mode === 'cancel-transfer'}<p class="muted">
+        ยกเลิกการย้ายไป {chosen?.classroomName} วันที่ {chosen?.startDate} และคืนช่วงนี้ให้ห้อง {previous?.classroomName}
+        จนถึง {chosen?.endDate ?? 'สิ้นปีการศึกษา'} โดยไม่เปลี่ยนสถานะการลงทะเบียนหรือรายการถัดไป ระบบจะเก็บรายการที่ยกเลิกและเหตุผลไว้
+        ตรวจความจุและประวัติเช็กชื่อ/คะแนนก่อนบันทึก
+      </p>{:else}<p class="muted">
+        แก้การย้ายจาก {previous?.classroomName} ไป {chosen?.classroomName} วันที่ {chosen?.startDate}
+        ถึง
+        {chosen?.endDate ?? 'สิ้นปีการศึกษา'} โดยไม่เปลี่ยนรายการถัดไปหรือสถานะการลงทะเบียน ระบบตรวจความจุและคาบเช็กชื่อ/ใบคะแนนที่ได้รับผลกระทบ
+        พร้อมเก็บค่าเดิมในบันทึกตรวจสอบ
+      </p>{/if}{/if}
   {#if mode === 'create'}<FormControl id="enrollment-year" label="ปีการศึกษา" required
       ><AcademicPicker
         kind="year"
@@ -153,7 +169,7 @@
         }}
       /></FormControl
     >{/if}
-  {#if mode !== 'end' && mode !== 'reopen'}<FormControl
+  {#if mode !== 'end' && mode !== 'reopen' && mode !== 'cancel-transfer'}<FormControl
       id="enrollment-room"
       label="ห้องเรียน"
       required
@@ -181,7 +197,7 @@
       คืนช่วงการอยู่ห้องภายในปีการศึกษาเดิม
       โดยตรวจความจุและประวัติเช็กชื่อ/คะแนนตลอดช่วงที่จะคืนกลับ
       เหตุผลสิ้นสุดเดิมจะเก็บในบันทึกตรวจสอบ
-    </p>{:else}<FormControl
+    </p>{:else if mode !== 'cancel-transfer'}<FormControl
       id="enrollment-date"
       label={mode === 'end' ? 'สิ้นสุดตั้งแต่วันที่' : 'มีผลตั้งแต่วันที่'}
       required
@@ -217,7 +233,7 @@
   <div class="dialog-actions">
     <Button variant="default" disabled={saving} onclick={oncancel}>ยกเลิก</Button><Button
       type="submit"
-      variant={mode === 'end' ? 'danger' : 'primary'}
+      variant={mode === 'end' || mode === 'cancel-transfer' ? 'danger' : 'primary'}
       loading={saving}
       >{mode === 'end'
         ? 'ยืนยันสิ้นสุดการลงทะเบียน'
@@ -225,7 +241,9 @@
           ? 'ยืนยันเปิดการลงทะเบียนอีกครั้ง'
           : mode === 'correct-transfer'
             ? 'ยืนยันแก้ไขการย้ายห้อง'
-            : 'บันทึกการลงทะเบียน'}</Button
+            : mode === 'cancel-transfer'
+              ? 'ยืนยันยกเลิกการย้าย'
+              : 'บันทึกการลงทะเบียน'}</Button
     >
   </div>
 </form>
