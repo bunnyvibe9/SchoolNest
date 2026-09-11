@@ -10,6 +10,7 @@ import {
   enrollmentTransferSchema,
   enrollmentEndSchema,
   enrollmentReopenSchema,
+  enrollmentCorrectTransferSchema,
 } from '../../shared/schemas/student'
 export function registerStudentIpc(
   handle: IpcRegistrar,
@@ -32,6 +33,9 @@ export function registerStudentIpc(
   )
   handle('enrollment:transfer', enrollmentTransferSchema, (input, senderId) =>
     enrollments.transfer(senderId, input),
+  )
+  handle('enrollment:correct-transfer', enrollmentCorrectTransferSchema, (input, senderId) =>
+    enrollments.correctTransfer(senderId, input),
   )
   handle('enrollment:reopen', enrollmentReopenSchema, (input, senderId) =>
     enrollments.reopen(senderId, input),

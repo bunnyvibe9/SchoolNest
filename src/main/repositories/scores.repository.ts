@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, sql, count, desc } from 'drizzle-orm'
+import { and, eq, gte, lt, isNull, sql, count, desc } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { scoreSheet, studentScore, gradeRevision } from '../database/schema/scores'
 import { assessment } from '../database/schema/assessment'
@@ -205,7 +205,7 @@ export class ScoresRepository {
       .limit(1)
       .get()
   }
-  hasRoomSheets(roomId: string, startDate: string) {
+  hasRoomSheets(roomId: string, startDate: string, endExclusive?: string) {
     return !!this.db
       .select({ id: scoreSheet.id })
       .from(scoreSheet)
@@ -216,6 +216,7 @@ export class ScoresRepository {
           eq(course.classroomId, roomId),
           eq(scoreSheet.cancelled, false),
           gte(scoreSheet.rosterDate, startDate),
+          endExclusive ? lt(scoreSheet.rosterDate, endExclusive) : undefined,
         ),
       )
       .limit(1)

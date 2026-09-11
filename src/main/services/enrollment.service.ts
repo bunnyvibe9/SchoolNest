@@ -11,6 +11,8 @@ import { owned, assertRule } from './academic-rules'
 import { AppError } from '../utils/errors'
 import { nextDate, peakOccupancy, schoolDate } from './enrollment-rules'
 import {
+  enrollmentCorrectTransferSchema,
+  type EnrollmentCorrectTransferInput,
   enrollmentReopenSchema,
   type EnrollmentReopenInput,
   enrollmentCreateSchema,
@@ -31,7 +33,7 @@ export class EnrollmentService {
     yearId: string,
     roomId: string,
     start: string,
-    allowYearEnd = false,
+    options: { allowYearEnd?: boolean; excludeEnrollmentId?: string; endExclusive?: string } = {},
   ) {
     const academics = new AcademicRepository(db),
       year = owned(academics.year(yearId), schoolId, true),
@@ -39,14 +41,16 @@ export class EnrollmentService {
     assertRule(room.academicYearId === year.id, 'ห้องเรียนและปีการศึกษาต้องตรงกัน')
     assertRule(
       start >= year.startDate &&
-        (start <= year.endDate || (allowYearEnd && start === nextDate(year.endDate))),
+        (start <= year.endDate ||
+          (options.allowYearEnd === true && start === nextDate(year.endDate))),
       'วันที่ต้องอยู่ในปีการศึกษา',
     )
     const intervals = new EnrollmentRepository(db)
-      .intervals(roomId)
+      .intervals(roomId, options.excludeEnrollmentId)
       .map((row) => ({ startDate: row.startDate, endDate: row.endDate ?? nextDate(row.yearEnd) }))
     assertRule(
-      peakOccupancy(intervals, start, nextDate(year.endDate)) < room.capacity,
+      peakOccupancy(intervals, start, options.endExclusive ?? nextDate(year.endDate)) <
+        room.capacity,
       'ห้องเรียนเต็มในช่วงวันที่เลือก',
     )
   }
@@ -123,6 +127,90 @@ export class EnrollmentService {
       },
     )
   }
+  correctTransfer(senderId: number, raw: EnrollmentCorrectTransferInput) {
+    const input = enrollmentCorrectTransferSchema.parse(raw)
+    return this.change(
+      senderId,
+      input.id,
+      input.expectedUpdatedAt,
+      (db, r, record, history, now, schoolId) => {
+        const previous = new StudentRepository(db).history(record.id).at(-2)
+        assertRule(
+          history.id === input.historyId && !!previous && previous.endDate === history.startDate,
+          'แก้ไขได้เฉพาะการย้ายห้องล่าสุดที่ต่อเนื่องกัน',
+        )
+        assertRule(input.startDate > previous.startDate, 'วันย้ายต้องหลังวันเริ่มต้นห้องก่อนหน้า')
+        assertRule(
+          input.classroomId !== previous.classroomId,
+          'กรุณาเลือกห้องที่ต่างจากห้องก่อนหน้า',
+        )
+        assertRule(
+          input.startDate !== history.startDate || input.classroomId !== history.classroomId,
+          'วันที่และห้องเรียนยังไม่เปลี่ยน',
+        )
+        this.target(db, schoolId, record.academicYearId, input.classroomId, input.startDate, {
+          excludeEnrollmentId: record.id,
+        })
+        if (input.startDate > history.startDate)
+          this.target(
+            db,
+            schoolId,
+            record.academicYearId,
+            previous.classroomId,
+            history.startDate,
+            { excludeEnrollmentId: record.id, endExclusive: input.startDate },
+          )
+        const year = owned(new AcademicRepository(db).year(record.academicYearId), schoolId, true),
+          from = input.startDate < history.startDate ? input.startDate : history.startDate,
+          until = input.startDate > history.startDate ? input.startDate : history.startDate
+        const ranges = [
+          { room: previous.classroomId, from, until },
+          ...(input.classroomId === history.classroomId
+            ? [{ room: history.classroomId, from, until }]
+            : [
+                {
+                  room: history.classroomId,
+                  from: history.startDate,
+                  until: nextDate(year.endDate),
+                },
+                { room: input.classroomId, from: input.startDate, until: nextDate(year.endDate) },
+              ]),
+        ]
+        for (const range of ranges) {
+          if (range.from === range.until) continue
+          const last = new Date(Date.parse(`${range.until}T00:00:00Z`) - 86400000)
+            .toISOString()
+            .slice(0, 10)
+          assertRule(
+            !new AttendanceRepository(db).hasRoomSessions(range.room, range.from, last),
+            'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนแก้ไขประวัติ',
+          )
+          assertRule(
+            !new ScoresRepository(db).hasRoomSheets(range.room, range.from, range.until),
+            'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนแก้ไขประวัติ',
+          )
+        }
+        r.closeHistory(previous.id, input.startDate, now)
+        r.correctTransfer(history.id, input.classroomId, input.startDate, input.reason, now)
+        r.update(record.id, now)
+        return {
+          action: 'enrollment.correct-transfer',
+          before: { previous, transfer: history },
+          after: {
+            previous: { ...previous, endDate: input.startDate, updatedAt: now },
+            transfer: {
+              ...history,
+              updatedAt: now,
+              classroomId: input.classroomId,
+              classroomName: new AcademicRepository(db).room(input.classroomId)!.name,
+              startDate: input.startDate,
+              reason: input.reason,
+            },
+          },
+        }
+      },
+    )
+  }
   end(senderId: number, raw: EnrollmentEndInput) {
     const input = enrollmentEndSchema.parse(raw)
     assertRule(input.endDate <= schoolDate(), 'ไม่สามารถสิ้นสุดการลงทะเบียนล่วงหน้า')
@@ -181,14 +269,9 @@ export class EnrollmentService {
           !!history && history.endDate === record.endDate,
           'ประวัติห้องเรียนไม่ตรงกับการสิ้นสุด',
         )
-        this.target(
-          db,
-          user.schoolId,
-          record.academicYearId,
-          history.classroomId,
-          record.endDate,
-          true,
-        )
+        this.target(db, user.schoolId, record.academicYearId, history.classroomId, record.endDate, {
+          allowYearEnd: true,
+        })
         assertRule(
           !new AttendanceRepository(db).hasRoomSessions(history.classroomId, record.endDate),
           'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนเปิดการลงทะเบียนย้อนหลัง',

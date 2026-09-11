@@ -16,14 +16,22 @@
   }: {
     studentId: string
     existing: EnrollmentDetails | null
-    mode: 'create' | 'transfer' | 'end' | 'reopen'
+    mode: 'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer'
     onsaved: () => Promise<void>
     oncancel: () => void
     saving?: boolean
   } = $props()
   let yearId = $state(untrack(() => existing?.academicYearId ?? '')),
-    classroomId = $state(''),
-    date = $state(''),
+    classroomId = $state(
+      untrack(() =>
+        mode === 'correct-transfer' ? (existing?.history.at(-1)?.classroomId ?? '') : '',
+      ),
+    ),
+    date = $state(
+      untrack(() =>
+        mode === 'correct-transfer' ? (existing?.history.at(-1)?.startDate ?? '') : '',
+      ),
+    ),
     reason = $state(''),
     status = $state<'completed' | 'withdrawn'>('completed'),
     error = $state('')
@@ -47,6 +55,17 @@
           await window.school.enrollments.transfer({
             id: existing.id,
             expectedUpdatedAt: existing.updatedAt,
+            classroomId,
+            startDate: date,
+            reason,
+          }),
+        )
+      else if (existing && mode === 'correct-transfer')
+        unwrap(
+          await window.school.enrollments.correctTransfer({
+            id: existing.id,
+            expectedUpdatedAt: existing.updatedAt,
+            historyId: existing.history.at(-1)!.id,
             classroomId,
             startDate: date,
             reason,
@@ -82,6 +101,12 @@
 
 <form class="stack" onsubmit={save} oninput={() => dirty.set(true)}>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if mode === 'correct-transfer'}<p class="muted">
+      แก้ไขเฉพาะการย้ายล่าสุดจาก {existing?.history.at(-2)?.classroomName} ไป {existing?.history.at(
+        -1,
+      )?.classroomName} วันที่ {existing?.history.at(-1)?.startDate} ระบบตรวจความจุและคาบเช็กชื่อ/ใบคะแนนที่ได้รับผลกระทบ
+      พร้อมเก็บค่าเดิมในบันทึกตรวจสอบ
+    </p>{/if}
   {#if mode === 'create'}<FormControl id="enrollment-year" label="ปีการศึกษา" required
       ><AcademicPicker
         kind="year"
@@ -166,7 +191,9 @@
         ? 'ยืนยันสิ้นสุดการลงทะเบียน'
         : mode === 'reopen'
           ? 'ยืนยันเปิดการลงทะเบียนอีกครั้ง'
-          : 'บันทึกการลงทะเบียน'}</Button
+          : mode === 'correct-transfer'
+            ? 'ยืนยันแก้ไขการย้ายห้อง'
+            : 'บันทึกการลงทะเบียน'}</Button
     >
   </div>
 </form>

@@ -99,6 +99,97 @@ it('blocks reopening a closure until affected attendance is cancelled and keeps 
     }).entries,
   ).toHaveLength(10)
 })
+it('corrects transfer dates only after cancelling affected attendance, leaving boundary snapshots intact', () => {
+  const first = service.create(1, { timetableId: slot.id, date }),
+    pupil = first.entries[0]!,
+    record = students.get(1, pupil.studentId).enrollments[0]!,
+    room = academics
+      .list(1, 'classroom', query)
+      .items.find((r) => r.id !== record.history[0]!.classroomId)!
+  enrollments.transfer(1, {
+    id: record.id,
+    expectedUpdatedAt: record.updatedAt,
+    classroomId: room.id,
+    startDate: '2026-06-02',
+    reason: 'move',
+  })
+  const moved = students.get(1, pupil.studentId).enrollments[0]!,
+    input = {
+      id: record.id,
+      expectedUpdatedAt: moved.updatedAt,
+      historyId: moved.history[1]!.id,
+      classroomId: room.id,
+      startDate: '2026-06-04',
+      reason: 'correct date',
+    }
+  const affected = service.create(1, {
+      courseId: slot.courseId,
+      date: '2026-06-03',
+      startTime: '15:00',
+      endTime: '16:00',
+      creationNote: 'affected',
+    }),
+    boundary = service.create(1, {
+      courseId: slot.courseId,
+      date: '2026-06-04',
+      startTime: '15:00',
+      endTime: '16:00',
+      creationNote: 'unchanged',
+    })
+  expect(() => enrollments.correctTransfer(1, input)).toThrow('คาบเช็กชื่อ')
+  service.transition(1, {
+    id: affected.id,
+    expectedUpdatedAt: affected.updatedAt,
+    action: 'cancel',
+    reason: 'roster correction',
+  })
+  enrollments.correctTransfer(1, input)
+  expect(service.get(1, first.id).entries).toHaveLength(10)
+  expect(service.get(1, boundary.id).entries).toHaveLength(9)
+  expect(service.get(1, affected.id).entries).toHaveLength(9)
+  expect(
+    service.create(1, {
+      courseId: slot.courseId,
+      date: '2026-06-03',
+      startTime: '15:00',
+      endTime: '16:00',
+      creationNote: 'replacement',
+    }).entries,
+  ).toHaveLength(10)
+  const third = academics
+      .list(1, 'classroom', query)
+      .items.find((r) => r.id !== room.id && r.id !== record.history[0]!.classroomId)!,
+    thirdCourse = academics
+      .list(1, 'course', query)
+      .items.find((c) => c.kind === 'course' && c.data.classroomId === third.id)!
+  const targetSnapshot = service.create(1, {
+      courseId: thirdCourse.id,
+      date: '2026-06-05',
+      startTime: '15:00',
+      endTime: '16:00',
+      creationNote: 'target roster',
+    }),
+    current = students.get(1, pupil.studentId).enrollments[0]!,
+    correction = { ...input, expectedUpdatedAt: current.updatedAt, classroomId: third.id }
+  expect(() => enrollments.correctTransfer(1, correction)).toThrow('คาบเช็กชื่อ')
+  service.transition(1, {
+    id: targetSnapshot.id,
+    expectedUpdatedAt: targetSnapshot.updatedAt,
+    action: 'cancel',
+    reason: 'target correction',
+  })
+  enrollments.correctTransfer(1, correction)
+  expect(service.get(1, targetSnapshot.id).entries).toHaveLength(10)
+  expect(
+    service.create(1, {
+      courseId: thirdCourse.id,
+      date: '2026-06-05',
+      startTime: '15:00',
+      endTime: '16:00',
+      creationNote: 'replacement target',
+    }).entries,
+  ).toHaveLength(11)
+})
 it('snapshots the dated roster, keeps unmarked distinct from absent and enforces draft/save/reopen/cancel', () => {
   const session = service.create(1, { timetableId: slot.id, date })
   expect(session.entries).toHaveLength(10)

@@ -104,6 +104,60 @@ it('requires cancelling affected score sheets before reopening an erroneous enro
     service.create(1, { assessmentId: book.assessments[0]!.id, rosterDate: '2026-06-03' }).entries,
   ).toHaveLength(10)
 })
+it('protects only score roster dates affected by a transfer correction', () => {
+  const book = service.book(1, courseId),
+    first = service.create(1, { assessmentId: book.assessments[0]!.id, rosterDate }),
+    pupil = first.entries[0]!,
+    record = students.get(1, pupil.studentId).enrollments[0]!,
+    room = academics
+      .list(1, 'classroom', query)
+      .items.find((r) => r.id !== record.history[0]!.classroomId)!
+  enrollments.transfer(1, {
+    id: record.id,
+    expectedUpdatedAt: record.updatedAt,
+    classroomId: room.id,
+    startDate: '2026-06-02',
+    reason: 'move',
+  })
+  const sameRoom = academics
+      .list(1, 'course', query)
+      .items.filter(
+        (c) =>
+          c.kind === 'course' &&
+          c.id !== courseId &&
+          c.data.classroomId === record.history[0]!.classroomId,
+      ),
+    affected = service.create(1, {
+      assessmentId: service.book(1, sameRoom[0]!.id).assessments[0]!.id,
+      rosterDate: '2026-06-03',
+    }),
+    boundary = service.create(1, {
+      assessmentId: service.book(1, sameRoom[1]!.id).assessments[0]!.id,
+      rosterDate: '2026-06-04',
+    }),
+    moved = students.get(1, pupil.studentId).enrollments[0]!,
+    input = {
+      id: record.id,
+      expectedUpdatedAt: moved.updatedAt,
+      historyId: moved.history[1]!.id,
+      classroomId: room.id,
+      startDate: '2026-06-04',
+      reason: 'correct date',
+    }
+  expect(() => enrollments.correctTransfer(1, input)).toThrow('ใบคะแนน')
+  service.cancel(1, {
+    id: affected.id,
+    expectedUpdatedAt: affected.updatedAt,
+    reason: 'correct roster',
+  })
+  enrollments.correctTransfer(1, input)
+  expect(service.get(1, first.id).entries).toHaveLength(10)
+  expect(service.get(1, affected.id).entries).toHaveLength(9)
+  expect(service.get(1, boundary.id).entries).toHaveLength(9)
+  expect(
+    service.create(1, { assessmentId: affected.assessmentId, rosterDate: '2026-06-03' }).entries,
+  ).toHaveLength(10)
+})
 it('keeps zero distinct from blank and enforces exact rosters, score bounds and stale versions', () => {
   const a = service.book(1, courseId).assessments[0]!,
     sheet = service.create(1, { assessmentId: a.id, rosterDate })

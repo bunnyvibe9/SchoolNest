@@ -324,6 +324,155 @@ it('reopening checks future reservations, active students/rooms and school owner
   connection.sqlite.prepare('UPDATE student SET school_id=? WHERE id=?').run(foreign, pupil.id)
   expect(() => enrollments.reopen(1, input)).toThrow('ไม่พบการลงทะเบียน')
 })
+it('corrects the latest transfer date and room atomically while retaining history IDs and audited values', () => {
+  const pupil = create(),
+    id = enrollments.create(1, {
+      studentId: pupil.id,
+      academicYearId: yearId,
+      classroomId: roomId,
+      startDate: '2026-05-01',
+    }),
+    initial = students.get(1, pupil.id).enrollments[0]!
+  enrollments.transfer(1, {
+    id,
+    expectedUpdatedAt: initial.updatedAt,
+    classroomId: secondRoom,
+    startDate: '2026-05-15',
+    reason: 'original move',
+  })
+  const moved = students.get(1, pupil.id).enrollments[0]!,
+    input = {
+      id,
+      expectedUpdatedAt: moved.updatedAt,
+      historyId: moved.history[1]!.id,
+      classroomId: secondRoom,
+      startDate: '2026-05-10',
+      reason: 'correct date',
+    }
+  expect(() =>
+    enrollments.correctTransfer(1, { ...input, historyId: moved.history[0]!.id }),
+  ).toThrow('ล่าสุด')
+  expect(() => enrollments.correctTransfer(1, { ...input, classroomId: roomId })).toThrow(
+    'ต่างจากห้องก่อนหน้า',
+  )
+  expect(() => enrollments.correctTransfer(1, { ...input, startDate: '2026-05-01' })).toThrow(
+    'หลังวันเริ่มต้น',
+  )
+  expect(() => enrollments.correctTransfer(1, { ...input, reason: '' })).toThrow()
+  expect(() => enrollments.correctTransfer(99, input)).toThrow()
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_correction BEFORE INSERT ON audit_log WHEN NEW.action='enrollment.correct-transfer' BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => enrollments.correctTransfer(1, input)).toThrow()
+  expect(students.get(1, pupil.id).enrollments[0]).toEqual(moved)
+  connection.sqlite.exec('DROP TRIGGER reject_correction')
+  enrollments.correctTransfer(1, input)
+  const corrected = students.get(1, pupil.id).enrollments[0]!
+  expect(corrected.history.map((h) => h.id)).toEqual(moved.history.map((h) => h.id))
+  expect(corrected.history).toMatchObject([
+    { endDate: '2026-05-10' },
+    { startDate: '2026-05-10', reason: 'correct date' },
+  ])
+  expect(() => enrollments.correctTransfer(1, input)).toThrow('ถูกเปลี่ยน')
+  const room = academics.get(1, 'classroom', { id: secondRoom })
+  if (room.kind !== 'classroom') throw Error('room')
+  const third = academics.save(1, {
+    kind: 'classroom',
+    data: { ...room.data, code: 'P1-3', name: 'ป.1/3' },
+  })
+  enrollments.correctTransfer(1, {
+    ...input,
+    expectedUpdatedAt: corrected.updatedAt,
+    classroomId: third.id,
+    reason: 'correct room',
+  })
+  expect(students.get(1, pupil.id).classroomName).toBe('ป.1/3')
+  const rows = connection.sqlite
+    .prepare(
+      "SELECT old_data,new_data FROM audit_log WHERE action='enrollment.correct-transfer' ORDER BY created_at,id",
+    )
+    .all() as { old_data: string; new_data: string }[]
+  expect(rows).toHaveLength(2)
+  expect(rows.some((row) => JSON.parse(row.old_data).transfer.reason === 'original move')).toBe(
+    true,
+  )
+  expect(rows.some((row) => JSON.parse(row.new_data).transfer.classroomId === third.id)).toBe(true)
+  const latest = students.get(1, pupil.id).enrollments[0]!
+  enrollments.end(1, {
+    id,
+    expectedUpdatedAt: latest.updatedAt,
+    endDate: '2026-05-20',
+    status: 'withdrawn',
+    reason: 'ended',
+  })
+  expect(() =>
+    enrollments.correctTransfer(1, {
+      ...input,
+      expectedUpdatedAt: students.get(1, pupil.id).enrollments[0]!.updatedAt,
+      startDate: '2026-05-12',
+    }),
+  ).toThrow('สิ้นสุดแล้ว')
+})
+it('checks capacity in both corrected intervals without counting the student twice', () => {
+  const room = academics.get(1, 'classroom', { id: secondRoom })
+  if (room.kind !== 'classroom') throw Error('room')
+  academics.save(1, {
+    kind: 'classroom',
+    id: secondRoom,
+    expectedUpdatedAt: room.updatedAt,
+    data: { ...room.data, capacity: 1 },
+  })
+  const other = create('OTHER'),
+    otherId = enrollments.create(1, {
+      studentId: other.id,
+      academicYearId: yearId,
+      classroomId: secondRoom,
+      startDate: '2026-05-01',
+    })
+  enrollments.end(1, {
+    id: otherId,
+    expectedUpdatedAt: students.get(1, other.id).enrollments[0]!.updatedAt,
+    endDate: '2026-05-15',
+    status: 'withdrawn',
+    reason: 'ended',
+  })
+  const pupil = create(),
+    id = enrollments.create(1, {
+      studentId: pupil.id,
+      academicYearId: yearId,
+      classroomId: roomId,
+      startDate: '2026-05-01',
+    })
+  enrollments.transfer(1, {
+    id,
+    expectedUpdatedAt: students.get(1, pupil.id).enrollments[0]!.updatedAt,
+    classroomId: secondRoom,
+    startDate: '2026-05-15',
+    reason: 'move',
+  })
+  const moved = students.get(1, pupil.id).enrollments[0]!,
+    input = {
+      id,
+      expectedUpdatedAt: moved.updatedAt,
+      historyId: moved.history[1]!.id,
+      classroomId: secondRoom,
+      startDate: '2026-05-10',
+      reason: 'correction',
+    }
+  expect(() => enrollments.correctTransfer(1, input)).toThrow('ห้องเรียนเต็ม')
+  const future = create('FUTURE')
+  enrollments.create(1, {
+    studentId: future.id,
+    academicYearId: yearId,
+    classroomId: roomId,
+    startDate: '2026-05-20',
+  })
+  expect(() => enrollments.correctTransfer(1, { ...input, startDate: '2026-05-25' })).toThrow(
+    'ห้องเรียนเต็ม',
+  )
+  enrollments.correctTransfer(1, { ...input, startDate: '2026-05-20' })
+  expect(students.get(1, pupil.id).enrollments[0]!.history[0]!.endDate).toBe('2026-05-20')
+})
 it('preserves annual enrollment uniqueness and half-open classroom history, including closure', () => {
   const s = create()
   const id = enrollments.create(1, {
@@ -572,6 +721,17 @@ it('filters assigned teacher lists and direct IDs while denying writes and guard
   expect(() => students.get(2, second.id)).toThrow('สิทธิ์เข้าถึง')
   expect(() => students.save(2, { data, guardians: [] })).toThrow('ไม่มีสิทธิ์')
   expect(() => students.guardianReferences(2, query)).toThrow('ไม่มีสิทธิ์')
+  const entry = students.get(1, first.id).enrollments[0]!
+  expect(() =>
+    enrollments.correctTransfer(2, {
+      id: entry.id,
+      expectedUpdatedAt: entry.updatedAt,
+      historyId: entry.history[0]!.id,
+      classroomId: secondRoom,
+      startDate: '2026-05-20',
+      reason: 'denied',
+    }),
+  ).toThrow('ไม่มีสิทธิ์')
   const existing = students.get(1, first.id).enrollments[0]!
   expect(() =>
     enrollments.reopen(2, {

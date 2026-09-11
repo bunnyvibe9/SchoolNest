@@ -71,6 +71,10 @@ export const enrollmentTransferSchema = z.strictObject({
   startDate: z.iso.date(),
   reason: z.string().trim().min(1).max(1000),
 })
+export const enrollmentCorrectTransferSchema = enrollmentTransferSchema.extend({
+  historyId: z.uuid(),
+})
+export type EnrollmentCorrectTransferInput = z.infer<typeof enrollmentCorrectTransferSchema>
 export const enrollmentEndSchema = z.strictObject({
   id: z.uuid(),
   expectedUpdatedAt: z.iso.datetime(),

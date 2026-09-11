@@ -46,7 +46,7 @@
     canArchive = $state(false),
     enrollmentOpen = $state(false),
     currentEnrollment = $state<EnrollmentDetails | null>(null),
-    enrollmentMode = $state<'create' | 'transfer' | 'end' | 'reopen'>('create')
+    enrollmentMode = $state<'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer'>('create')
   let request = 0,
     detailRequest = 0,
     alive = true
@@ -117,7 +117,7 @@
     }
   }
   function enrollmentAction(
-    mode: 'create' | 'transfer' | 'end' | 'reopen',
+    mode: 'create' | 'transfer' | 'end' | 'reopen' | 'correct-transfer',
     existing: EnrollmentDetails | null = null,
   ) {
     enrollmentMode = mode
@@ -255,9 +255,12 @@
                   withdrawn: 'ถอนการลงทะเบียน',
                 }[e.status]}
                 tone={e.status === 'active' ? 'success' : 'neutral'}
-              />{#if canEdit && e.status === 'active'}<Button
-                  variant="default"
-                  onclick={() => enrollmentAction('transfer', e)}>ย้ายห้องเรียน</Button
+              />{#if canEdit && e.status === 'active'}{#if e.history.length > 1}<Button
+                    variant="default"
+                    onclick={() => enrollmentAction('correct-transfer', e)}
+                    >แก้ไขการย้ายล่าสุด</Button
+                  >{/if}<Button variant="default" onclick={() => enrollmentAction('transfer', e)}
+                  >ย้ายห้องเรียน</Button
                 ><Button variant="danger" onclick={() => enrollmentAction('end', e)}
                   >สิ้นสุดการลงทะเบียน</Button
                 >{:else if canEdit}<Button
@@ -354,7 +357,9 @@
       ? 'ย้ายห้องเรียน'
       : enrollmentMode === 'reopen'
         ? 'เปิดการลงทะเบียนอีกครั้ง'
-        : 'สิ้นสุดการลงทะเบียน'}
+        : enrollmentMode === 'correct-transfer'
+          ? 'แก้ไขการย้ายล่าสุด'
+          : 'สิ้นสุดการลงทะเบียน'}
   beforeClose={() => !saving && allowLeave()}
   >{#if enrollmentOpen && selected}<EnrollmentEditor
       studentId={selected.id}

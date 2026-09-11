@@ -91,6 +91,16 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
     await dialog.getByRole('button', { name: 'บันทึกการลงทะเบียน', exact: true }).click()
     await expect(page.getByRole('cell', { name: 'ป.1/2', exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/student-enrollment.png' })
+    await page.getByRole('button', { name: 'แก้ไขการย้ายล่าสุด', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('มีผลตั้งแต่วันที่')).toHaveValue('2026-06-01')
+    await dialog.getByLabel('มีผลตั้งแต่วันที่').fill('2026-06-03')
+    await dialog.getByLabel('เหตุผล').fill('แก้วันย้ายตามเอกสาร')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.screenshot({ path: 'test-results/transfer-correction.png' })
+    await dialog.getByRole('button', { name: 'ยืนยันแก้ไขการย้ายห้อง', exact: true }).click()
+    await expect(page.getByRole('cell', { name: '2026-06-03', exact: true })).toHaveCount(2)
+    await expect(page.getByRole('cell', { name: 'แก้วันย้ายตามเอกสาร', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'สิ้นสุดการลงทะเบียน', exact: true }).click()
     dialog = page.getByRole('dialog')
     await dialog.getByLabel('สิ้นสุดตั้งแต่วันที่').fill('2026-07-01')
@@ -166,8 +176,8 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
           {
             status: 'withdrawn',
             history: [
-              { endDate: '2026-06-01' },
-              { startDate: '2026-06-01', endDate: '2026-07-01' },
+              { endDate: '2026-06-03' },
+              { startDate: '2026-06-03', endDate: '2026-07-01' },
             ],
           },
         ],

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { enrollment, classroomHistory } from '../database/schema/student'
 import { academicYear } from '../database/schema/academic'
@@ -13,7 +13,7 @@ export class EnrollmentRepository {
   forYear(id: string) {
     return this.db.select().from(enrollment).where(eq(enrollment.academicYearId, id)).all()
   }
-  intervals(roomId: string) {
+  intervals(roomId: string, excludeEnrollmentId?: string) {
     return this.db
       .select({
         startDate: classroomHistory.startDate,
@@ -24,7 +24,12 @@ export class EnrollmentRepository {
       .from(classroomHistory)
       .innerJoin(enrollment, eq(enrollment.id, classroomHistory.enrollmentId))
       .innerJoin(academicYear, eq(academicYear.id, enrollment.academicYearId))
-      .where(eq(classroomHistory.classroomId, roomId))
+      .where(
+        and(
+          eq(classroomHistory.classroomId, roomId),
+          excludeEnrollmentId ? ne(enrollment.id, excludeEnrollmentId) : undefined,
+        ),
+      )
       .all()
   }
   create(id: string, studentId: string, academicYearId: string, now: string) {
@@ -62,6 +67,19 @@ export class EnrollmentRepository {
       .update(enrollment)
       .set({ ...end, updatedAt: now })
       .where(eq(enrollment.id, id))
+      .run()
+  }
+  correctTransfer(
+    historyId: string,
+    classroomId: string,
+    startDate: string,
+    reason: string,
+    now: string,
+  ) {
+    this.db
+      .update(classroomHistory)
+      .set({ classroomId, startDate, reason, updatedAt: now })
+      .where(eq(classroomHistory.id, historyId))
       .run()
   }
   reopen(id: string, historyId: string, reason: string, now: string) {
