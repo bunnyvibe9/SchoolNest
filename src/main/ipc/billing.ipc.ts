@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { IpcRegistrar } from './register'
 import type { BillingService } from '../services/billing.service'
 import { academicIdSchema } from '../../shared/schemas/academic'
@@ -13,6 +14,7 @@ import {
   invoiceCancelSchema,
 } from '../../shared/schemas/billing'
 export function registerBillingIpc(handle: IpcRegistrar, service: BillingService) {
+  handle('billing:report', z.undefined(), (_, sender) => service.report(sender))
   handle('billing:drafts', invoiceDraftListSchema, (input, sender) => service.drafts(sender, input))
   handle('billing:get-draft', academicIdSchema, ({ id }, sender) => service.getDraft(sender, id))
   handle('billing:save-draft', invoiceDraftSaveSchema, (input, sender) =>

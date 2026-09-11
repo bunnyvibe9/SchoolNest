@@ -184,6 +184,15 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     await expect(page.getByRole('button', { name: 'รับชำระใบแจ้งหนี้', exact: true })).toHaveCount(
       0,
     )
+    await page.getByRole('link', { name: 'รายงานการเงิน', exact: true }).click()
+    await expect(page.getByRole('table', { name: 'ยอดการเงินสะสม' }).getByRole('cell')).toHaveText([
+      '2',
+      '4.02',
+      '3.01',
+      '1.01',
+    ])
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.screenshot({ path: 'test-results/finance-report-light.png' })
     await app.close()
     app = await electron.launch({
       args: ['.'],
@@ -193,6 +202,14 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     page.on('pageerror', (e) => errors.push(e.message))
     await login()
     await page.getByRole('link', { name: 'ใบแจ้งหนี้', exact: true }).click()
+    await page.getByRole('link', { name: 'รายงานการเงิน', exact: true }).click()
+    await expect(page.getByRole('table', { name: 'ยอดการเงินสะสม' }).getByRole('cell')).toHaveText([
+      '2',
+      '4.02',
+      '3.01',
+      '1.01',
+    ])
+    await page.getByRole('link', { name: 'ตรวจใบแจ้งหนี้และยอดคงค้าง', exact: true }).click()
     await page.getByRole('checkbox', { name: 'เฉพาะคงค้าง', exact: true }).check()
     await expect(
       page.getByRole('button', { name: 'เปิด INV-2026-000001', exact: true }),
@@ -291,6 +308,22 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     await expect(page.getByRole('cell', { name: 'INV-2026-000002', exact: true })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.screenshot({ path: 'test-results/student-billing-history.png' })
+    await page.getByRole('link', { name: 'รายงานการเงิน', exact: true }).click()
+    await expect(page.getByRole('table', { name: 'ยอดการเงินสะสม' }).getByRole('cell')).toHaveText([
+      '1',
+      '2.02',
+      '0.00',
+      '2.02',
+    ])
+    await page.getByRole('button', { name: 'โหลดรายงานใหม่', exact: true }).click()
+    await expect(page.getByRole('table', { name: 'ยอดการเงินสะสม' }).getByRole('cell')).toHaveText([
+      '1',
+      '2.02',
+      '0.00',
+      '2.02',
+    ])
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.screenshot({ path: 'test-results/finance-report-dark.png' })
     expect(errors).toEqual([])
   } finally {
     await app.evaluate(({ BrowserWindow }) => {

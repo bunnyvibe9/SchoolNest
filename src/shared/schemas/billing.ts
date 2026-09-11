@@ -136,6 +136,14 @@ export interface InvoiceSummary {
   status: 'issued' | 'cancelled'
   updatedAt: string
 }
+export interface FinanceReport {
+  date: string
+  invoiceCount: number
+  billed: string
+  paid: string
+  balance: string
+  aging: { id: string; count: number; balance: string }[]
+}
 export interface InvoiceDetails extends InvoiceSnapshot {
   paid: string
   balance: string

@@ -10,6 +10,7 @@ export const schoolApi: SchoolApi = {
     cancel: (input) => ipcRenderer.invoke('payment:cancel', input),
   },
   billing: {
+    report: () => ipcRenderer.invoke('billing:report'),
     drafts: (input) => ipcRenderer.invoke('billing:drafts', input),
     getDraft: (id) => ipcRenderer.invoke('billing:get-draft', { id }),
     saveDraft: (input) => ipcRenderer.invoke('billing:save-draft', input),

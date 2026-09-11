@@ -15,6 +15,7 @@ import type {
   FeeSaveInput,
   InvoiceSummary,
   InvoiceDetails,
+  FinanceReport,
   InvoicePreview,
   InvoiceDraftInput,
   InvoiceIssueInput,
@@ -122,6 +123,7 @@ export interface SchoolApi {
     cancel(input: PaymentCancelInput): Promise<AppResult<PaymentDetails>>
   }
   billing: {
+    report(): Promise<AppResult<FinanceReport>>
     drafts(
       input: InvoiceDraftListInput,
     ): Promise<AppResult<{ items: InvoiceDraftSummary[]; total: number }>>

@@ -46,6 +46,10 @@ export class BillingService {
     private readonly db: SchoolDatabase,
     private readonly auth: AuthService,
   ) {}
+  report(sender: number) {
+    const { user } = this.auth.authorize(sender, 'billing.read')
+    return new BillingRepository(this.db).report(user.schoolId, schoolDate())
+  }
   fees(sender: number, raw: FeeListInput) {
     const { user } = this.auth.authorize(sender, 'billing.read')
     return new BillingRepository(this.db).fees(user.schoolId, feeListSchema.parse(raw))

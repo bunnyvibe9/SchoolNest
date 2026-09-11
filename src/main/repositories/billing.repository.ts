@@ -12,6 +12,7 @@ import type {
   FeeSaveInput,
   InvoiceListInput,
   InvoiceSnapshot,
+  FinanceReport,
 } from '../../shared/schemas/billing'
 const paidCents = sql<number>`coalesce((SELECT sum(CAST(round(pa.amount * 100) AS INTEGER)) FROM payment_allocation pa JOIN payment p ON p.id = pa.payment_id WHERE pa.invoice_id = invoice.id AND p.status = 'posted'), 0)`
 export function invoiceBalance(total: number, paid: number, status: string) {
@@ -25,6 +26,49 @@ export function invoiceBalance(total: number, paid: number, status: string) {
 }
 export class BillingRepository {
   constructor(private readonly db: SchoolDatabase) {}
+  report(schoolId: string, date: string): FinanceReport {
+    // Sum integer satang in SQLite and return TEXT: aggregate totals may exceed JS safe integers.
+    const rows = this.db.all<{
+      bucket: number
+      count: number
+      outstanding: number
+      billed: string
+      paid: string
+      balance: string
+    }>(sql`
+      WITH balances AS (
+        SELECT CAST(round(total*100) AS INTEGER) AS billed, ${paidCents} AS paid,
+          CAST(julianday(${date})-julianday(due_date) AS INTEGER) AS days
+        FROM invoice WHERE school_id=${schoolId} AND status='issued'
+      )
+      SELECT CASE WHEN days<=0 THEN 0 WHEN days<=30 THEN 1 WHEN days<=60 THEN 2
+        WHEN days<=90 THEN 3 WHEN days<=120 THEN 4 ELSE 5 END AS bucket,
+        count(*) AS count, sum(CASE WHEN billed>paid THEN 1 ELSE 0 END) AS outstanding,
+        CAST(sum(billed) AS TEXT) AS billed, CAST(sum(paid) AS TEXT) AS paid,
+        CAST(sum(billed-paid) AS TEXT) AS balance
+      FROM balances GROUP BY bucket ORDER BY bucket
+    `)
+    const total = (key: 'billed' | 'paid' | 'balance') =>
+      rows
+        .reduce((sum, row) => sum.plus(row[key]), new Decimal(0))
+        .div(100)
+        .toFixed(2)
+    return {
+      date,
+      invoiceCount: rows.reduce((sum, row) => sum + row.count, 0),
+      billed: total('billed'),
+      paid: total('paid'),
+      balance: total('balance'),
+      aging: Array.from({ length: 6 }, (_, bucket) => {
+        const row = rows.find((r) => r.bucket === bucket)
+        return {
+          id: String(bucket),
+          count: row?.outstanding ?? 0,
+          balance: new Decimal(row?.balance ?? 0).div(100).toFixed(2),
+        }
+      }),
+    }
+  }
   fees(schoolId: string, input: FeeListInput) {
     const where = and(
       eq(feeType.schoolId, schoolId),

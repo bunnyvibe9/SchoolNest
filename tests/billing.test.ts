@@ -83,6 +83,114 @@ function draft(): InvoiceDraftInput {
 function issue(input = draft()) {
   return service.issue(1, { ...input, fingerprint: service.preview(1, input).fingerprint })
 }
+it('reports current satang totals and every aging boundary, excluding drafts and cancellations', async () => {
+  expect(service.report(1)).toMatchObject({
+    date: '2026-06-15',
+    invoiceCount: 0,
+    billed: '0.00',
+    paid: '0.00',
+    balance: '0.00',
+  })
+  const bills = [-1, 0, 1, 30, 31, 60, 61, 90, 91, 120, 121].map((days) => {
+    const input = draft()
+    input.issueDate = '2025-01-01'
+    input.dueDate = new Date(Date.parse('2026-06-15T00:00:00Z') - days * 86400000)
+      .toISOString()
+      .slice(0, 10)
+    input.items[0]!.unitPrice = '0.01'
+    return issue(input)
+  })
+  expect(service.report(1).aging.map((r) => r.count)).toEqual([2, 2, 2, 2, 2, 1])
+  expect(service.report(1).balance).toBe('0.11')
+  const input = draft()
+  input.items[0]!.unitPrice = '100.03'
+  const big = issue(input),
+    payments = new PaymentService(connection.db, auth)
+  const pay = (bill: typeof big, amount: string) =>
+    payments.create(1, {
+      requestId: randomUUID(),
+      studentId,
+      date: '2026-06-15',
+      method: 'cash',
+      reference: '',
+      note: '',
+      amount,
+      allocations: [{ invoiceId: bill.id, expectedUpdatedAt: bill.updatedAt, amount }],
+    })
+  pay(bills[0]!, '0.01')
+  const partial = pay(big, '33.01')
+  service.saveDraft(1, { data: draft() })
+  expect(service.report(1)).toMatchObject({
+    invoiceCount: 12,
+    billed: '100.14',
+    paid: '33.02',
+    balance: '67.12',
+    aging: [
+      { id: '0', count: 2, balance: '67.03' },
+      { balance: '0.02' },
+      { balance: '0.02' },
+      { balance: '0.02' },
+      { balance: '0.02' },
+      { balance: '0.01' },
+    ],
+  })
+  payments.cancel(1, { id: partial.id, expectedUpdatedAt: partial.updatedAt, reason: 'reverse' })
+  expect(service.report(1).balance).toBe('100.13')
+  service.cancel(1, {
+    id: big.id,
+    expectedUpdatedAt: service.get(1, big.id).updatedAt,
+    reason: 'cancel',
+  })
+  expect(service.report(1)).toMatchObject({
+    invoiceCount: 11,
+    billed: '0.11',
+    paid: '0.01',
+    balance: '0.10',
+  })
+  const before = service.report(1),
+    foreign = randomUUID(),
+    schoolRow = connection.db.select().from(school).get()!,
+    invoiceRow = connection.db.select().from(invoice).get()!
+  connection.db
+    .insert(school)
+    .values({ ...schoolRow, id: foreign, code: 'FOREIGN' })
+    .run()
+  connection.db
+    .insert(invoice)
+    .values({ ...invoiceRow, id: randomUUID(), schoolId: foreign, requestId: randomUUID() })
+    .run()
+  expect(service.report(1)).toEqual(before)
+  vi.setSystemTime(new Date('2026-06-15T17:00:00Z'))
+  await auth.login(1, setupInput.admin)
+  expect(service.report(1).date).toBe('2026-06-16')
+  expect(service.report(1).aging.map((r) => r.count)).toEqual([0, 2, 2, 2, 2, 2])
+})
+it('keeps aggregate satang precise beyond the JavaScript safe-integer ceiling', () => {
+  const spy = vi.spyOn(connection.db, 'all').mockReturnValueOnce([
+    {
+      bucket: 0,
+      count: 90073,
+      outstanding: 90073,
+      billed: '9007199254740993',
+      paid: '1',
+      balance: '9007199254740992',
+    },
+  ])
+  expect(service.report(1)).toMatchObject({
+    billed: '90071992547409.93',
+    paid: '0.01',
+    balance: '90071992547409.92',
+    aging: [
+      { balance: '90071992547409.92' },
+      { balance: '0.00' },
+      { balance: '0.00' },
+      { balance: '0.00' },
+      { balance: '0.00' },
+      { balance: '0.00' },
+    ],
+  })
+  spy.mockRestore()
+})
 it('rounds lines half-up before summing, validates discounts and caps, and permits waived invoices', () => {
   const input = draft()
   input.items = [
@@ -104,6 +212,19 @@ it('rounds lines half-up before summing, validates discounts and caps, and permi
     }),
   ).toThrow('999,999,999.99')
   expect(issue({ ...draft(), discount: '1000' }).total).toBe('0.00')
+  expect(service.report(1)).toMatchObject({
+    invoiceCount: 2,
+    billed: '0.01',
+    balance: '0.01',
+    aging: [
+      { count: 1, balance: '0.01' },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+    ],
+  })
 })
 it('allocates numbers atomically and retries the same request without duplicating or resurrecting invoices', () => {
   const input = draft(),
@@ -264,12 +385,15 @@ it('denies anonymous and assigned-only billing access and does not turn read per
   }
   await auth.login(2, { username: 'billing.reader', password: 'billing test password' })
   expect(service.get(2, result.id).id).toBe(result.id)
+  expect(service.report(2)).toEqual(service.report(1))
+  expect(() => service.report(99)).toThrow()
   expect(() =>
     service.cancel(2, { id: result.id, expectedUpdatedAt: result.updatedAt, reason: 'denied' }),
   ).toThrow()
   expect(() => service.preview(2, draft())).toThrow()
   await auth.login(3, { username: 'billing.assigned', password: 'billing test password' })
   expect(() => service.list(3, query)).toThrow()
+  expect(() => service.report(3)).toThrow()
   expect(() => service.preview(3, draft())).toThrow()
   expect(() => service.get(99, result.id)).toThrow()
   expect(() => service.students(99, query)).toThrow()

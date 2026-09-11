@@ -783,6 +783,7 @@ it('does not turn student profile access into attendance or finance history acce
   expect(students.get(2, studentId).id).toBe(studentId)
   expect(() => service.history(2, { ...query, studentId })).toThrow()
   expect(() => new BillingService(connection.db, auth).list(2, { ...query, studentId })).toThrow()
+  expect(() => new BillingService(connection.db, auth).report(2)).toThrow()
   expect(() => new PaymentService(connection.db, auth).list(2, { ...query, studentId })).toThrow()
   expect(() =>
     new ScoresService(connection.db, auth).studentHistory(2, { ...query, studentId }),

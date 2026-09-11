@@ -130,6 +130,13 @@ export const routes = [
     load: () => import('./pages/Payments.svelte'),
   },
   {
+    path: '/finance-report',
+    label: 'รายงานการเงิน',
+    permission: 'billing.read',
+    manage: 'billing.read',
+    load: () => import('./pages/FinanceReport.svelte'),
+  },
+  {
     path: '/fee-types',
     label: 'ประเภทค่าธรรมเนียม',
     permission: 'billing.read',

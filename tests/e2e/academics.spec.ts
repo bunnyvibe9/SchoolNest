@@ -275,6 +275,10 @@ test('manages academics, attendance, assessments and finalized grades through de
     await expect(page.getByRole('cell', { name: 'คณิตศาสตร์', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'เพิ่มรายวิชาที่เปิดสอน' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'รายงานการเงิน', exact: true })).toHaveCount(0)
+    expect(await page.evaluate(async () => (await window.school.billing.report()).success)).toBe(
+      false,
+    )
     await page.getByRole('link', { name: 'ตารางเรียน', exact: true }).click()
     await expect(page.getByText('09:00–10:00', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'เพิ่มตารางเรียน', exact: true })).toHaveCount(0)
