@@ -56,6 +56,8 @@ export const schoolApi: SchoolApi = {
     transition: (data) => ipcRenderer.invoke('attendance:transition', data),
   },
   timetable: {
+    exceptions: (input) => ipcRenderer.invoke('timetable:exceptions', input),
+    saveException: (input) => ipcRenderer.invoke('timetable:save-exception', input),
     findAll: (data) => ipcRenderer.invoke('timetable:list', data),
     findById: (id) => ipcRenderer.invoke('timetable:get', { id }),
     save: (data) => ipcRenderer.invoke('timetable:save', data),

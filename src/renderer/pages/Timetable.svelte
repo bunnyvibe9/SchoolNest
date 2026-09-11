@@ -9,6 +9,7 @@
   import SearchInput from '../components/ui/SearchInput.svelte'
   import Toast from '../components/ui/Toast.svelte'
   import AcademicPicker from '../components/shared/AcademicPicker.svelte'
+  import TimetableExceptions from '../components/shared/TimetableExceptions.svelte'
   import TimetableEditor from '../components/shared/TimetableEditor.svelte'
   import { unwrap, message } from '../utils/result'
   import { allowLeave, dirty } from '../stores/navigation'
@@ -22,6 +23,8 @@
     active = $state('true'),
     loading = $state(false),
     saving = $state(false),
+    exceptionOpen = $state(false),
+    exceptionSlot = $state<TimetableItem | null>(null),
     open = $state(false),
     selected = $state<TimetableItem | null>(null),
     error = $state(''),
@@ -147,11 +150,28 @@
             variant="invisible"
             aria-label={`แก้ไขตารางเรียน ${item.courseCode} ${item.startTime}`}
             onclick={() => edit(item.id)}>แก้ไข</Button
-          >{:else}<span class="muted">อ่านอย่างเดียว</span>{/if}</td
+          >{:else}<span class="muted">อ่านอย่างเดียว</span>{/if}<Button
+          variant="invisible"
+          aria-label={`ข้อยกเว้น ${item.courseCode} ${item.startTime}`}
+          onclick={() => {
+            exceptionSlot = item
+            exceptionOpen = true
+          }}>ข้อยกเว้น</Button
+        ></td
       >{/snippet}</DataTable
   >
   <Pagination {page} {total} pageSize={25} onchange={(target) => void load(target)} />
 </div>
+<Dialog
+  bind:open={exceptionOpen}
+  title="ข้อยกเว้นรายวัน"
+  beforeClose={() => !saving && allowLeave()}
+  >{#if exceptionOpen && exceptionSlot}<TimetableExceptions
+      slot={exceptionSlot}
+      {canEdit}
+      bind:saving
+    />{/if}</Dialog
+>
 <Dialog
   bind:open
   title={selected ? 'แก้ไขตารางเรียน' : 'เพิ่มตารางเรียน'}

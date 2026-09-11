@@ -96,7 +96,9 @@
     /><span class="mono">{record.date} · {record.startTime}–{record.endTime}</span>
   </div>
   <p>{record.label}</p>
-  {#if record.creationNote}<p class="muted">เหตุผลคาบนอกตาราง: {record.creationNote}</p>{/if}
+  {#if record.creationNote}<p class="muted">
+      {record.timetableId ? 'เหตุผลปรับตาราง' : 'เหตุผลคาบนอกตาราง'}: {record.creationNote}
+    </p>{/if}
   <p class="muted">
     รายชื่อบันทึกไว้ {entries.length} คน · ยังไม่ระบุ {unmarked} คน — ช่องว่างไม่ใช่ขาดเรียน
   </p>

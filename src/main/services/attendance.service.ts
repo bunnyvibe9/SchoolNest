@@ -110,13 +110,24 @@ export class AttendanceService {
             slot ? 'ไม่พบตารางเรียนที่คุณมีสิทธิ์เข้าถึง' : 'ไม่พบรายวิชาที่คุณมีสิทธิ์เข้าถึง',
           )
         if (slot) assertRule(slot.active, 'ตารางเรียนถูกปิดใช้งานแล้ว')
+        const exception = slot
+          ? new TimetableRepository(db).exception(slot.id, input.date)
+          : undefined
+        assertRule(exception?.mode !== 'cancel', 'งดเรียนตามข้อยกเว้นของวันนี้')
+        const creationNote =
+          'creationNote' in input
+            ? input.creationNote
+            : exception?.mode === 'override'
+              ? exception.reason
+              : ''
         const offering = owned(a.course(courseId), user.schoolId, true),
           term = a.term(offering.semesterId)!,
           year = owned(a.year(term.academicYearId), user.schoolId, true),
           room = owned(a.room(offering.classroomId), user.schoolId, true),
           subject = a.subject(offering.subjectId)!,
-          startTime = 'startTime' in input ? input.startTime : slot!.startTime,
-          endTime = 'endTime' in input ? input.endTime : slot!.endTime
+          startTime =
+            'startTime' in input ? input.startTime : (exception?.startTime ?? slot!.startTime),
+          endTime = 'endTime' in input ? input.endTime : (exception?.endTime ?? slot!.endTime)
         assertRule(term.active, 'ภาคเรียนถูกปิดใช้งานแล้ว')
         assertRule(input.date <= schoolDate(), 'ไม่สามารถสร้างคาบเช็กชื่อล่วงหน้า')
         assertRule(
@@ -145,7 +156,7 @@ export class AttendanceService {
           {
             id,
             timetableId: slot?.id ?? null,
-            creationNote: 'creationNote' in input ? input.creationNote : '',
+            creationNote,
             courseId,
             date: input.date,
             startTime,
@@ -174,7 +185,7 @@ export class AttendanceService {
             courseId,
             startTime,
             endTime,
-            creationNote: 'creationNote' in input ? input.creationNote : '',
+            creationNote,
             date: input.date,
             studentIds: roster.map((row) => row.studentId),
           },

@@ -55,7 +55,14 @@ import type {
   AttendanceSaveInput,
   AttendanceTransitionInput,
 } from '../schemas/attendance'
-import type { TimetableItem, TimetableSaveInput, TimetableListInput } from '../schemas/timetable'
+import type {
+  TimetableExceptionItem,
+  TimetableExceptionListInput,
+  TimetableExceptionSaveInput,
+  TimetableItem,
+  TimetableSaveInput,
+  TimetableListInput,
+} from '../schemas/timetable'
 import type {
   GuardianUpdateInput,
   StudentListInput,
@@ -170,6 +177,10 @@ export interface SchoolApi {
     transition(input: AttendanceTransitionInput): Promise<AppResult<AttendanceDetails>>
   }
   timetable: {
+    exceptions(
+      input: TimetableExceptionListInput,
+    ): Promise<AppResult<{ items: TimetableExceptionItem[]; total: number }>>
+    saveException(input: TimetableExceptionSaveInput): Promise<AppResult<TimetableExceptionItem>>
     findAll(input: TimetableListInput): Promise<AppResult<Page<TimetableItem>>>
     findById(id: string): Promise<AppResult<TimetableItem>>
     save(input: TimetableSaveInput): Promise<AppResult<TimetableItem>>

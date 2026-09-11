@@ -1,3 +1,4 @@
+import { timetableExceptionsFlow } from './timetable-exceptions-flow'
 import { gradesFlow, openGrades, assertGradeRevisions } from './grades-flow'
 import { test, expect, _electron as electron } from '@playwright/test'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -204,13 +205,14 @@ test('manages academics, attendance, assessments and finalized grades through de
         if (!enrollment.success) throw Error('enrollment fixture')
       }
     })
+    await timetableExceptionsFlow(page)
     await page.getByRole('link', { name: 'การเข้าเรียน', exact: true }).click()
     await page.getByRole('button', { name: 'สร้างคาบเช็กชื่อ', exact: true }).click()
     dialog = page.getByRole('dialog')
+    await dialog.getByLabel('วันที่เช็กชื่อ').fill('2026-06-01')
     await dialog
       .getByRole('combobox', { name: 'ตารางเรียน', exact: false })
       .selectOption({ index: 1 })
-    await dialog.getByLabel('วันที่เช็กชื่อ').fill('2026-06-01')
     await dialog.getByRole('button', { name: 'สร้างคาบเช็กชื่อ', exact: true }).click()
     await expect(
       page.getByRole('heading', { name: 'บันทึกการเข้าเรียน', exact: true }),
@@ -286,6 +288,15 @@ test('manages academics, attendance, assessments and finalized grades through de
     await page.getByLabel('ชื่อผู้ใช้').fill('teacher.ui')
     await page.getByLabel('รหัสผ่าน', { exact: false }).fill('teacher UI secure password')
     await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()
+    await page.getByRole('link', { name: 'ตารางเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'ข้อยกเว้น MATH-2569-P1 09:00', exact: true }).click()
+    await expect(
+      page.getByRole('dialog').getByRole('cell', { name: 'ปรับเวลา', exact: true }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('dialog').getByRole('button', { name: 'เพิ่มข้อยกเว้น', exact: true }),
+    ).toHaveCount(0)
+    await page.getByRole('dialog').getByRole('button', { name: 'ปิด', exact: true }).click()
     await page.getByRole('link', { name: 'การเข้าเรียน', exact: true }).click()
     await page.getByRole('button', { name: 'เปิดคาบ 2026-06-01 09:00', exact: true }).click()
     await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toBeVisible()

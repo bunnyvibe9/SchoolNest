@@ -16,7 +16,6 @@ import { AcademicRepository } from '../src/main/repositories/academic.repository
 import { AttendanceRepository } from '../src/main/repositories/attendance.repository'
 import { seedAcademics } from '../scripts/seed-academics'
 import { seedStudents } from '../scripts/seed-students'
-import { seedTimetable } from '../scripts/seed-timetable'
 import { setupInput } from './fixtures'
 it('preserves populated attendance and foreign keys while making the timetable optional', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'school-attendance-upgrade-')),
@@ -40,7 +39,15 @@ it('preserves populated attendance and foreign keys while making the timetable o
       timetable = new TimetableService(db.db, auth)
     seedAcademics(academics, 1)
     seedStudents(academics, new StudentService(db.db, auth), new EnrollmentService(db.db, auth), 1)
-    seedTimetable(academics, timetable, 1)
+    // Seed the old schema directly; current scheduling services require newer tables.
+    const legacyCourse = academics.list(1, 'course', { page: 1, pageSize: 1, search: '' })
+        .items[0]!,
+      legacyNow = new Date().toISOString()
+    db.sqlite
+      .prepare(
+        'INSERT INTO timetable (id,course_id,weekday,start_time,end_time,active,created_at,updated_at) VALUES (?,?,1,?,?,1,?,?)',
+      )
+      .run(randomUUID(), legacyCourse.id, '09:00', '10:00', legacyNow, legacyNow)
     const query = { page: 1, pageSize: 100, search: '' },
       slot = timetable.list(1, { ...query, weekday: 1 }).items[0]!,
       course = new AcademicRepository(db.db).course(slot.courseId)!,
@@ -97,6 +104,20 @@ it('preserves populated attendance and foreign keys while making the timetable o
         note: 'keep note',
       })
     }
+    const upgradedTimetable = new TimetableService(db.db, auth),
+      currentSlot = upgradedTimetable.get(1, slot.id)
+    const exception = upgradedTimetable.saveException(1, {
+      timetableId: slot.id,
+      date: '2026-06-08',
+      mode: 'cancel',
+      startTime: null,
+      endTime: null,
+      reason: 'upgrade check',
+      expectedTimetableUpdatedAt: currentSlot.updatedAt,
+    })
+    expect(upgradedTimetable.exceptions(1, { ...query, timetableId: slot.id }).items[0]).toEqual(
+      exception,
+    )
     expect(db.sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
     expect(db.sqlite.pragma('foreign_key_check')).toEqual([])
     expect(db.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
@@ -106,6 +127,10 @@ it('preserves populated attendance and foreign keys while making the timetable o
     db.close()
     db = openDatabase(filename, source)
     expect(db.sqlite.prepare('SELECT count(*) AS n FROM attendance_record').get()).toEqual({ n: 2 })
+    expect(db.sqlite.prepare('SELECT id,mode FROM timetable_exception').get()).toEqual({
+      id: exception.id,
+      mode: 'cancel',
+    })
   } finally {
     if (db.sqlite.open) db.close()
     rmSync(directory, { recursive: true, force: true })

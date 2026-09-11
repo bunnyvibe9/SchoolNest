@@ -18,6 +18,41 @@ export const timetableListSchema = listSchema.extend({
   weekday: z.number().int().min(1).max(7).optional(),
   active: z.boolean().optional(),
 })
+export const timetableExceptionListSchema = listSchema.extend({
+  timetableId: z.uuid(),
+  date: z.iso.date().optional(),
+})
+export const timetableExceptionSaveSchema = z
+  .strictObject({
+    timetableId: z.uuid(),
+    date: z.iso.date(),
+    mode: z.enum(['cancel', 'override', 'restore']),
+    startTime: time.nullable(),
+    endTime: time.nullable(),
+    reason: z.string().trim().min(1).max(1000),
+    expectedUpdatedAt: z.iso.datetime().optional(),
+    expectedTimetableUpdatedAt: z.iso.datetime(),
+  })
+  .refine(
+    (v) =>
+      v.mode === 'override'
+        ? v.startTime !== null && v.endTime !== null && v.startTime < v.endTime
+        : v.startTime === null && v.endTime === null,
+    'การปรับเวลาต้องระบุเวลาเริ่มก่อนเวลาสิ้นสุด ส่วนงดเรียนหรือคืนตารางเดิมต้องไม่ระบุเวลา',
+  )
+export type TimetableExceptionListInput = z.infer<typeof timetableExceptionListSchema>
+export type TimetableExceptionSaveInput = z.infer<typeof timetableExceptionSaveSchema>
+export interface TimetableExceptionItem {
+  id: string
+  timetableId: string
+  date: string
+  mode: 'cancel' | 'override' | 'restore'
+  startTime: string | null
+  endTime: string | null
+  reason: string
+  createdAt: string
+  updatedAt: string
+}
 export type TimetableData = z.infer<typeof timetableDataSchema>
 export type TimetableSaveInput = z.infer<typeof timetableSaveSchema>
 export type TimetableListInput = z.infer<typeof timetableListSchema>

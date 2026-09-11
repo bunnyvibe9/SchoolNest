@@ -34,6 +34,7 @@
           page: target,
           pageSize: 25,
           search,
+          date: adhoc ? undefined : date || undefined,
         }),
       )
       if (alive && version === request) {
@@ -85,6 +86,19 @@
 </script>
 
 <form class="stack" onsubmit={create} oninput={() => dirty.set(true)}>
+  <FormControl id="attendance-date" label="วันที่เช็กชื่อ" required
+    ><input
+      id="attendance-date"
+      class="control"
+      type="date"
+      bind:value={date}
+      required
+      disabled={saving}
+      onchange={() => {
+        if (!adhoc) void load()
+      }}
+    /></FormControl
+  >
   <label class="row"
     ><input
       type="checkbox"
@@ -132,16 +146,6 @@
       pageSize={25}
       onchange={(target) => void load(target)}
     />{/if}
-  <FormControl id="attendance-date" label="วันที่เช็กชื่อ" required
-    ><input
-      id="attendance-date"
-      class="control"
-      type="date"
-      bind:value={date}
-      required
-      disabled={saving}
-    /></FormControl
-  >
   {#if adhoc}<div class="field-grid">
       <FormControl id="attendance-start" label="เวลาเริ่ม" required
         ><input

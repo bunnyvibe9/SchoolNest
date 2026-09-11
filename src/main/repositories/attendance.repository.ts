@@ -6,7 +6,7 @@ import { weekdays } from '../../shared/schemas/timetable'
 import { course, classroom, subject } from '../database/schema/teaching'
 import { student, enrollment, classroomHistory } from '../database/schema/student'
 import { semester, academicYear } from '../database/schema/academic'
-import { timetable } from '../database/schema/timetable'
+import { timetable, timetableException } from '../database/schema/timetable'
 import type {
   StudentAttendanceInput,
   AttendanceListInput,
@@ -97,14 +97,28 @@ export class AttendanceRepository {
       attendanceScope(course.id, employeeId),
       eq(course.active, true),
       eq(timetable.active, true),
+      input.date
+        ? eq(timetable.weekday, new Date(`${input.date}T00:00:00Z`).getUTCDay() || 7)
+        : undefined,
+      input.date
+        ? and(lte(semester.startDate, input.date), gte(semester.endDate, input.date))
+        : undefined,
+      or(isNull(timetableException.id), ne(timetableException.mode, 'cancel')),
       eq(semester.active, true),
       search([course.code, classroom.name], input.search),
     )
-    const label = sql<string>`${course.code} || ' · ' || ${subject.nameTh} || ' · ' || ${classroom.name} || ' · ' || ${academicYear.name} || ' / ' || ${semester.name} || ' · ' || ${timetable.startTime} || '–' || ${timetable.endTime}`
+    const exceptionJoin = and(
+        eq(timetableException.timetableId, timetable.id),
+        eq(timetableException.date, input.date ?? ''),
+      ),
+      start = sql<string>`coalesce(${timetableException.startTime},${timetable.startTime})`,
+      end = sql<string>`coalesce(${timetableException.endTime},${timetable.endTime})`
+    const label = sql<string>`${course.code} || ' · ' || ${subject.nameTh} || ' · ' || ${classroom.name} || ' · ' || ${academicYear.name} || ' / ' || ${semester.name} || ' · ' || ${start} || '–' || ${end} || CASE WHEN ${timetableException.mode} = 'override' THEN ' · ปรับเวลาเฉพาะวัน' ELSE '' END`
     return {
       items: this.db
         .select({ id: timetable.id, label, weekday: timetable.weekday })
         .from(timetable)
+        .leftJoin(timetableException, exceptionJoin)
         .innerJoin(course, eq(course.id, timetable.courseId))
         .innerJoin(classroom, eq(classroom.id, course.classroomId))
         .innerJoin(semester, eq(semester.id, course.semesterId))
@@ -119,6 +133,7 @@ export class AttendanceRepository {
       total: this.db
         .select({ n: count() })
         .from(timetable)
+        .leftJoin(timetableException, exceptionJoin)
         .innerJoin(course, eq(course.id, timetable.courseId))
         .innerJoin(classroom, eq(classroom.id, course.classroomId))
         .innerJoin(semester, eq(semester.id, course.semesterId))
@@ -277,11 +292,17 @@ export class AttendanceRepository {
       .limit(1)
       .get()
   }
-  hasSlotSessions(id: string) {
+  hasSlotSessions(id: string, date?: string, liveOnly = false) {
     return !!this.db
       .select({ id: attendanceSession.id })
       .from(attendanceSession)
-      .where(eq(attendanceSession.timetableId, id))
+      .where(
+        and(
+          eq(attendanceSession.timetableId, id),
+          date ? eq(attendanceSession.date, date) : undefined,
+          liveOnly ? ne(attendanceSession.status, 'cancelled') : undefined,
+        ),
+      )
       .limit(1)
       .get()
   }
