@@ -1,3 +1,4 @@
+import { ExportService } from '../src/main/services/export.service'
 import { invoiceDraft } from '../src/main/database/schema/invoice-draft'
 import { PaymentService } from '../src/main/services/payment.service'
 import {
@@ -136,6 +137,22 @@ it('reports current satang totals and every aging boundary, excluding drafts and
   })
   payments.cancel(1, { id: partial.id, expectedUpdatedAt: partial.updatedAt, reason: 'reverse' })
   expect(service.report(1).balance).toBe('100.13')
+  const exporter = new ExportService(connection.db, auth),
+    exportInput = { kind: 'payments', format: 'csv', search: '', includeHistory: false } as const
+  expect(exporter.prepare(1, exportInput).table.rows).toHaveLength(1)
+  const historical = exporter.prepare(1, { ...exportInput, includeHistory: true }).table
+  expect(historical.rows).toHaveLength(2)
+  expect(
+    historical.rows.find((r) => r[0] === partial.id)?.[historical.columns.indexOf('allocatedTHB')],
+  ).toBe('33.01')
+  const filtered = exporter.prepare(1, {
+    ...exportInput,
+    kind: 'invoices',
+    from: '2026-06-01',
+    to: '2026-06-01',
+  }).table
+  expect(filtered.rows).toHaveLength(1)
+  expect(filtered.rows[0]?.[filtered.columns.indexOf('balanceTHB')]).toBe('100.03')
   service.cancel(1, {
     id: big.id,
     expectedUpdatedAt: service.get(1, big.id).updatedAt,
@@ -160,6 +177,16 @@ it('reports current satang totals and every aging boundary, excluding drafts and
     .values({ ...invoiceRow, id: randomUUID(), schoolId: foreign, requestId: randomUUID() })
     .run()
   expect(service.report(1)).toEqual(before)
+  expect(exporter.prepare(1, { ...exportInput, kind: 'invoices' }).table.rows).toHaveLength(11)
+  const invoices = exporter.prepare(1, {
+    ...exportInput,
+    kind: 'invoices',
+    includeHistory: true,
+  }).table
+  expect(invoices.rows).toHaveLength(12)
+  expect(invoices.rows.find((r) => r[0] === big.id)?.[invoices.columns.indexOf('balanceTHB')]).toBe(
+    '0.00',
+  )
   vi.setSystemTime(new Date('2026-06-15T17:00:00Z'))
   await auth.login(1, setupInput.admin)
   expect(service.report(1).date).toBe('2026-06-16')

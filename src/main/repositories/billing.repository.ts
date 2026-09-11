@@ -14,7 +14,7 @@ import type {
   InvoiceSnapshot,
   FinanceReport,
 } from '../../shared/schemas/billing'
-const paidCents = sql<number>`coalesce((SELECT sum(CAST(round(pa.amount * 100) AS INTEGER)) FROM payment_allocation pa JOIN payment p ON p.id = pa.payment_id WHERE pa.invoice_id = invoice.id AND p.status = 'posted'), 0)`
+export const paidCents = sql<number>`coalesce((SELECT sum(CAST(round(pa.amount * 100) AS INTEGER)) FROM payment_allocation pa JOIN payment p ON p.id = pa.payment_id WHERE pa.invoice_id = invoice.id AND p.status = 'posted'), 0)`
 export function invoiceBalance(total: number, paid: number, status: string) {
   return {
     paid: new Decimal(paid).div(100).toFixed(2),

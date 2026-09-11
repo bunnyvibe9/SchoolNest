@@ -1,5 +1,11 @@
 import type { PermissionCode } from '../shared/permissions'
 import type { AcademicKind } from '../shared/schemas/academic'
+export function routeAllowed(
+  route: { permission: PermissionCode; permissions?: PermissionCode[] },
+  grants: string[],
+) {
+  return (route.permissions ?? [route.permission]).some((permission) => grants.includes(permission))
+}
 export const routes = [
   {
     path: '/dashboard',
@@ -151,6 +157,14 @@ export const routes = [
     load: () => import('./pages/FeeTypes.svelte'),
   },
   {
+    path: '/exports',
+    label: 'ส่งออกข้อมูล',
+    permission: 'student.export',
+    permissions: ['student.export', 'attendance.export', 'grade.export', 'billing.export'],
+    manage: 'student.export',
+    load: () => import('./pages/Exports.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',
@@ -175,6 +189,7 @@ export const routes = [
   path: string
   label: string
   permission: PermissionCode
+  permissions?: PermissionCode[]
   manage: PermissionCode
   academicKind?: AcademicKind
   teachersOnly?: boolean

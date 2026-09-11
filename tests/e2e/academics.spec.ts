@@ -298,6 +298,20 @@ test('manages academics, attendance, assessments and finalized grades through de
     await expect(page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'รายงานการเงิน', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'ภาพรวมโรงเรียน', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'ส่งออกข้อมูล', exact: true })).toHaveCount(0)
+    expect(
+      await page.evaluate(
+        async () =>
+          (
+            await window.school.exports.save({
+              kind: 'students',
+              format: 'csv',
+              search: '',
+              includeHistory: false,
+            })
+          ).success,
+      ),
+    ).toBe(false)
     expect(await page.evaluate(async () => (await window.school.dashboard.summary()).success)).toBe(
       false,
     )

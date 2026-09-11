@@ -1,3 +1,4 @@
+import { ExportService } from '../src/main/services/export.service'
 import { DashboardService } from '../src/main/services/dashboard.service'
 import { ScoresService } from '../src/main/services/scores.service'
 import { BillingService } from '../src/main/services/billing.service'
@@ -156,6 +157,19 @@ it('aggregates dated dashboard membership and today’s per-session marks withou
     startDate: '2026-06-16',
   })
   expect(dashboard.summary(1).students).toEqual({ active: 31, enrolled: 29 })
+  const exporter = new ExportService(connection.db, auth),
+    exportInput = {
+      kind: 'attendance',
+      format: 'csv',
+      search: '',
+      includeHistory: false,
+      from: '2026-06-15',
+      to: '2026-06-15',
+    } as const
+  expect(exporter.prepare(1, exportInput).table.rows).toHaveLength(10)
+  const history = exporter.prepare(1, { ...exportInput, includeHistory: true }).table
+  expect(history.rows).toHaveLength(20)
+  expect(history.rows.filter((r) => r[history.columns.indexOf('mark')] === null)).toHaveLength(6)
   const foreign = randomUUID(),
     now = new Date().toISOString()
   connection.sqlite
@@ -173,6 +187,7 @@ it('aggregates dated dashboard membership and today’s per-session marks withou
     unmarked: 0,
   })
   expect(result.grades).toEqual({ courses: 14, finalized: 0, pending: 14 })
+  expect(exporter.prepare(1, { ...exportInput, includeHistory: true }).table.rows).toHaveLength(0)
 })
 it('blocks reopening a closure until affected attendance is cancelled and keeps prior snapshots', () => {
   const first = service.create(1, { timetableId: slot.id, date }),
@@ -742,6 +757,33 @@ it('scopes reads, slot selection and writes to course teachers or the homeroom t
   ).toBeNull()
   expect(() => service.list(99, query)).toThrow()
   expect(() => service.courses(99, query)).toThrow()
+  const roles = new RoleService(connection.db, auth),
+    users = new UserService(connection.db, auth)
+  roles.save(1, {
+    code: 'export_attendance',
+    name: 'Export attendance',
+    grants: [
+      { code: 'attendance.read', scope: 'school' },
+      { code: 'attendance.export', scope: 'assigned' },
+    ],
+  })
+  const account = users.list(1, { ...query, search: 'attendance.teacher' }).items[0]!
+  users.update(1, {
+    id: account.id,
+    expectedUpdatedAt: account.updatedAt,
+    email: '',
+    active: true,
+    roleIds: [...account.roleIds, roles.list(1).find((r) => r.code === 'export_attendance')!.id],
+  })
+  await auth.login(2, { username: 'attendance.teacher', password: 'attendance teacher password' })
+  const exported = new ExportService(connection.db, auth).prepare(2, {
+    kind: 'attendance',
+    format: 'csv',
+    search: '',
+    includeHistory: true,
+  }).table
+  expect(exported.rows).toHaveLength(20)
+  expect(exported.rows.some((r) => r[0] === other.id)).toBe(false)
 })
 it('rolls back snapshots, marks and transitions when audit insertion fails', () => {
   const session = service.create(1, { timetableId: slot.id, date })

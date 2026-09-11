@@ -116,6 +116,11 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  exports: {
+    save(
+      input: import('../schemas/export').ExportInput,
+    ): Promise<AppResult<import('../schemas/export').ExportResult>>
+  }
   dashboard: { summary(): Promise<AppResult<import('./dashboard').DashboardSummary>> }
   payments: {
     list(input: PaymentListInput): Promise<AppResult<{ items: PaymentSummary[]; total: number }>>

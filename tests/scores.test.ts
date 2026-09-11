@@ -1,3 +1,4 @@
+import { ExportService } from '../src/main/services/export.service'
 import { DashboardService } from '../src/main/services/dashboard.service'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -389,6 +390,18 @@ it('projects only one student from immutable revisions and distinguishes reopene
   expect(service.studentHistory(1, { ...query, studentId }).total).toBe(0)
   const preview = service.preview(1, courseId),
     id = service.finalize(1, { courseId, fingerprint: preview.fingerprint })
+  const exporter = new ExportService(connection.db, auth),
+    exportInput = {
+      kind: 'grades',
+      format: 'xlsx',
+      search: '',
+      includeHistory: false,
+      from: rosterDate,
+      to: rosterDate,
+    } as const
+  const exported = exporter.prepare(1, exportInput).table
+  expect(exported.rows).toHaveLength(10)
+  expect(exported.rows[0]?.[exported.columns.indexOf('percentage')]).toBe('0.00')
   const history = service.studentHistory(1, { ...query, studentId })
   expect(history.total).toBe(1)
   expect(history.items[0]).toMatchObject({
@@ -404,6 +417,8 @@ it('projects only one student from immutable revisions and distinguishes reopene
   expect(service.studentHistory(1, { ...query, studentId: randomUUID() }).total).toBe(0)
   expect(service.studentHistory(1, { ...query, studentId, search: 'no such course' }).total).toBe(0)
   service.reopen(1, { id, reason: 'correction' })
+  expect(exporter.prepare(1, exportInput).table.rows).toHaveLength(0)
+  expect(exporter.prepare(1, { ...exportInput, includeHistory: true }).table.rows).toHaveLength(10)
   expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
     courses: 15,
     finalized: 0,
@@ -414,6 +429,8 @@ it('projects only one student from immutable revisions and distinguishes reopene
     nextId = service.finalize(1, { courseId, fingerprint: next.fingerprint })
   const current = service.studentHistory(1, { ...query, studentId, currentOnly: true })
   expect(current.items.map((r) => r.id)).toEqual([nextId])
+  expect(exporter.prepare(1, exportInput).table.rows).toHaveLength(10)
+  expect(exporter.prepare(1, { ...exportInput, includeHistory: true }).table.rows).toHaveLength(20)
   expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
     courses: 15,
     finalized: 1,
@@ -547,6 +564,33 @@ it('filters grade books, sheets and snapshots by assigned courses for both reads
   )
   expect(() => service.reopen(2, { id, reason: 'ห้าม' })).toThrow('ไม่พบรายวิชา')
   expect(() => service.preview(99, courseId)).toThrow()
+  const roles = new RoleService(connection.db, auth),
+    users = new UserService(connection.db, auth)
+  roles.save(1, {
+    code: 'export_grade',
+    name: 'Export grade',
+    grants: [
+      { code: 'grade.read', scope: 'school' },
+      { code: 'grade.export', scope: 'assigned' },
+    ],
+  })
+  const account = users.list(1, { ...query, search: 'other.grader' }).items[0]!
+  users.update(1, {
+    id: account.id,
+    expectedUpdatedAt: account.updatedAt,
+    email: '',
+    active: true,
+    roleIds: [...account.roleIds, roles.list(1).find((r) => r.code === 'export_grade')!.id],
+  })
+  await auth.login(2, { username: 'other.grader', password: 'other grader password' })
+  expect(
+    new ExportService(connection.db, auth).prepare(2, {
+      kind: 'grades',
+      format: 'csv',
+      search: '',
+      includeHistory: true,
+    }).table.rows,
+  ).toHaveLength(0)
 })
 it('rolls back sheet, score, finalize and reopen writes when audits fail', () => {
   const sheets = completed(),

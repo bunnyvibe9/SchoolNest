@@ -32,8 +32,8 @@ export class StudentRepository {
   private roster(date: string, employeeId?: string, classroomId?: string) {
     return sql`EXISTS (SELECT 1 FROM enrollment se JOIN student_classroom_history sh ON sh.enrollment_id = se.id JOIN classroom sr ON sr.id = sh.classroom_id JOIN academic_year sy ON sy.id = se.academic_year_id WHERE se.student_id = ${student.id} AND sh.cancelled_at IS NULL AND sh.start_date <= ${date} AND (sh.end_date IS NULL OR sh.end_date > ${date}) AND sy.start_date <= ${date} AND sy.end_date >= ${date} ${classroomId ? sql`AND sr.id = ${classroomId}` : sql``} ${employeeId ? sql`AND (sr.homeroom_teacher_id = ${employeeId} OR EXISTS (SELECT 1 FROM course sc JOIN course_teacher st ON st.course_id = sc.id JOIN semester sm ON sm.id = sc.semester_id WHERE sc.classroom_id = sr.id AND st.teacher_id = ${employeeId} AND sm.start_date <= ${date} AND sm.end_date >= ${date}))` : sql``})`
   }
-  list(schoolId: string, query: StudentListInput, date: string, employeeId?: string) {
-    const where = and(
+  private filter(schoolId: string, query: StudentListInput, date: string, employeeId?: string) {
+    return and(
       eq(student.schoolId, schoolId),
       query.active === undefined ? undefined : eq(student.active, query.active),
       search(
@@ -44,6 +44,18 @@ export class StudentRepository {
         ? this.roster(date, employeeId, query.classroomId)
         : undefined,
     )
+  }
+  exportRows(schoolId: string, query: StudentListInput, date: string, employeeId?: string) {
+    return this.db
+      .select(getTableColumns(student))
+      .from(student)
+      .where(this.filter(schoolId, query, date, employeeId))
+      .orderBy(student.studentCode, student.id)
+      .limit(10001)
+      .all()
+  }
+  list(schoolId: string, query: StudentListInput, date: string, employeeId?: string) {
+    const where = this.filter(schoolId, query, date, employeeId)
     const items = this.db
       .select({
         id: student.id,

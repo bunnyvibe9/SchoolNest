@@ -1,5 +1,6 @@
 import { test, expect, _electron as electron } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import ExcelJS from 'exceljs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput, billingStudent } from '../fixtures'
@@ -344,6 +345,47 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
       '0.00',
       '2.02',
     ])
+    await page.getByRole('link', { name: 'ส่งออกข้อมูล', exact: true }).click()
+    await expect(page.getByLabel('ชุดข้อมูล').locator('option')).toHaveCount(2)
+    await page.getByLabel('ชุดข้อมูล').selectOption('invoices')
+    await page.getByLabel('รูปแบบไฟล์').selectOption('csv')
+    const csvPath = join(folder, 'invoices.csv'),
+      xlsxPath = join(folder, 'payments.xlsx')
+    // Automate the OS dialog response only; Main still validates and writes real files.
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+    }, csvPath)
+    await page.getByRole('button', { name: 'เลือกที่บันทึกและส่งออก', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('ส่งออก 1 แถวแล้ว: invoices.csv')
+    const csv = readFileSync(csvPath, 'utf8')
+    expect(csv).toContain('INV-2026-000002')
+    expect(csv).not.toContain('INV-2026-000001')
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
+    await page.screenshot({ path: 'test-results/export-light.png' })
+    await page.getByLabel('ชุดข้อมูล').selectOption('payments')
+    await page.getByLabel('รูปแบบไฟล์').selectOption('xlsx')
+    await page
+      .getByRole('checkbox', { name: 'รวมรายการยกเลิก / ฉบับที่เปิดแก้ไข', exact: true })
+      .check()
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+    }, xlsxPath)
+    await page.getByRole('button', { name: 'เลือกที่บันทึกและส่งออก', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('ส่งออก 3 แถวแล้ว: payments.xlsx')
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.readFile(xlsxPath)
+    const sheet = workbook.worksheets[0]!
+    expect(sheet.rowCount).toBe(4)
+    expect(sheet.getCell('D2').value).toBe('BILL-001')
+    expect(sheet.getCell('J2').type).toBe(ExcelJS.ValueType.String)
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.screenshot({ path: 'test-results/export-dark.png' })
+    await app.evaluate(({ dialog }) => {
+      dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' })
+    })
+    await page.getByRole('button', { name: 'เลือกที่บันทึกและส่งออก', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText('ยกเลิกการเลือกไฟล์แล้ว')
+    expect(readFileSync(csvPath, 'utf8')).toBe(csv)
     expect(errors).toEqual([])
   } finally {
     await app.evaluate(({ BrowserWindow }) => {

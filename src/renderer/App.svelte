@@ -15,14 +15,16 @@
   import EmptyState from './components/ui/EmptyState.svelte'
   import { message, unwrap } from './utils/result'
   import { allowLeave, warnBeforeUnload } from './stores/navigation'
-  import { routes } from './routes'
+  import { routes, routeAllowed } from './routes'
   let status = $state<SystemStatus | null>(null),
     user = $state<SessionUser | null>(null)
   let error = $state(''),
     loading = $state(true),
     palette = $state(false),
     path = $state(window.location.hash.slice(1) || '/settings')
-  const available = $derived(routes.filter((route) => user?.permissions.includes(route.permission)))
+  const available = $derived(
+    routes.filter((route) => user && routeAllowed(route, user.permissions)),
+  )
   const route = $derived(available.find((route) => route.path === path))
   const component = $derived(route?.load())
   async function refreshContext() {
@@ -106,10 +108,8 @@
     onlogin={(value) => {
       user = value
       error = ''
-      if (!routes.some((item) => item.path === path && value.permissions.includes(item.permission)))
-        navigate(
-          routes.find((item) => value.permissions.includes(item.permission))?.path ?? '/settings',
-        )
+      if (!routes.some((item) => item.path === path && routeAllowed(item, value.permissions)))
+        navigate(routes.find((item) => routeAllowed(item, value.permissions))?.path ?? '/settings')
     }}
   />
 {:else}<div class="app-layout">

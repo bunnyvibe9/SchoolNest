@@ -1,3 +1,5 @@
+import { registerExportIpc } from './export.ipc'
+import type { ExportService } from '../services/export.service'
 import type { DashboardService } from '../services/dashboard.service'
 import { registerPaymentIpc } from './payment.ipc'
 import type { PaymentService } from '../services/payment.service'
@@ -54,6 +56,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    exports: ExportService
     dashboard: DashboardService
     auth: AuthService
     setup: SetupService
@@ -110,6 +113,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerExportIpc(handle, window, services.exports)
   registerPaymentIpc(handle, services.payments)
   registerBillingIpc(handle, services.billing)
   registerGradingIpc(handle, services.grading)

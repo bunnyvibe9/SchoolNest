@@ -1,3 +1,4 @@
+import { ExportService } from './services/export.service'
 import { DashboardService } from './services/dashboard.service'
 import { PaymentService } from './services/payment.service'
 import { BillingService } from './services/billing.service'
@@ -64,6 +65,7 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          exports: new ExportService(database.db, auth),
           dashboard: new DashboardService(database.db, auth),
           payments: new PaymentService(database.db, auth),
           billing: new BillingService(database.db, auth),

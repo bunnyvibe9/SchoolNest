@@ -1,3 +1,4 @@
+import { ExportService } from '../src/main/services/export.service'
 import { DashboardService } from '../src/main/services/dashboard.service'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -1084,4 +1085,45 @@ it('filters assigned teacher lists and direct IDs while denying writes and guard
       reason: 'denied',
     }),
   ).toThrow('ไม่มีสิทธิ์')
+  const exporter = new ExportService(connection.db, auth),
+    input = { kind: 'students', format: 'csv', search: '', includeHistory: true } as const
+  expect(() => exporter.prepare(2, input)).toThrow('ไม่มีสิทธิ์')
+  const roles = new RoleService(connection.db, auth),
+    users = new UserService(connection.db, auth)
+  roles.save(1, {
+    code: 'export_student',
+    name: 'Export students',
+    grants: [
+      { code: 'student.read', scope: 'school' },
+      { code: 'student.export', scope: 'assigned' },
+    ],
+  })
+  const account = users.list(1, { ...query, search: 'teacher.student' }).items[0]!,
+    extra = roles.list(1).find((r) => r.code === 'export_student')!
+  users.update(1, {
+    id: account.id,
+    expectedUpdatedAt: account.updatedAt,
+    email: '',
+    active: true,
+    roleIds: [extra.id],
+  })
+  await auth.login(2, { username: 'teacher.student', password: 'teacher secure password' })
+  expect(students.list(2, query).total).toBe(2)
+  expect(exporter.prepare(2, input).table.rows).toHaveLength(1)
+  roles.save(1, {
+    id: extra.id,
+    code: extra.code,
+    name: extra.name,
+    expectedUpdatedAt: extra.updatedAt,
+    grants: [
+      { code: 'student.read', scope: 'assigned' },
+      { code: 'student.export', scope: 'school' },
+    ],
+  })
+  await auth.login(2, { username: 'teacher.student', password: 'teacher secure password' })
+  const table = exporter.prepare(2, input).table
+  expect(table.rows).toHaveLength(1)
+  expect(table.rows[0]?.[table.columns.indexOf('studentCode')]).toBe(
+    students.get(1, first.id).data.studentCode,
+  )
 })
