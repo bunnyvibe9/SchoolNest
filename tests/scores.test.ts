@@ -1,3 +1,4 @@
+import { DashboardService } from '../src/main/services/dashboard.service'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -316,6 +317,11 @@ it('finalizes immutable snapshots, locks writes and preserves prior revisions af
   })
   const id = service.finalize(1, { courseId, fingerprint: preview.fingerprint }),
     a = service.book(1, courseId).assessments[0]!
+  expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
+    courses: 15,
+    finalized: 1,
+    pending: 14,
+  })
   expect(() =>
     assessments.save(1, {
       courseId,
@@ -358,11 +364,21 @@ it('finalizes immutable snapshots, locks writes and preserves prior revisions af
     }),
   ).toMatchObject({ data: { active: false } })
   service.reopen(1, { id, reason: 'แก้คะแนนตามหลักฐาน' })
+  expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
+    courses: 14,
+    finalized: 0,
+    pending: 14,
+  })
   service.save(1, input)
   expect(service.revision(1, id)).toEqual(preview.snapshot)
   const next = service.preview(1, courseId),
     nextId = service.finalize(1, { courseId, fingerprint: next.fingerprint })
   expect(nextId).not.toBe(id)
+  expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
+    courses: 14,
+    finalized: 0,
+    pending: 14,
+  })
   const revisions = service.book(1, courseId).revisions
   expect(revisions).toHaveLength(2)
   expect(revisions[1]!.createdAt > revisions[0]!.reopenedAt!).toBe(true)
@@ -388,11 +404,21 @@ it('projects only one student from immutable revisions and distinguishes reopene
   expect(service.studentHistory(1, { ...query, studentId: randomUUID() }).total).toBe(0)
   expect(service.studentHistory(1, { ...query, studentId, search: 'no such course' }).total).toBe(0)
   service.reopen(1, { id, reason: 'correction' })
+  expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
+    courses: 15,
+    finalized: 0,
+    pending: 15,
+  })
   expect(service.studentHistory(1, { ...query, studentId, currentOnly: true }).total).toBe(0)
   const next = service.preview(1, courseId),
     nextId = service.finalize(1, { courseId, fingerprint: next.fingerprint })
   const current = service.studentHistory(1, { ...query, studentId, currentOnly: true })
   expect(current.items.map((r) => r.id)).toEqual([nextId])
+  expect(new DashboardService(connection.db, auth).summary(1).grades).toEqual({
+    courses: 15,
+    finalized: 1,
+    pending: 14,
+  })
   const page = service.studentHistory(1, { ...query, studentId, pageSize: 1 })
   expect(page.total).toBe(2)
   expect(page.items.map((r) => r.id)).toEqual([nextId])

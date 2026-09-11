@@ -244,6 +244,27 @@ test('manages academics, attendance, assessments and finalized grades through de
     await page.getByRole('button', { name: 'เปิดคาบ 2026-06-01 09:00', exact: true }).click()
     await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'ภาพรวมโรงเรียน', exact: true }).click()
+    await expect(
+      page.getByRole('table', { name: 'ภาพรวมนักเรียน' }).getByRole('cell').first(),
+    ).toHaveText('2')
+    await expect(
+      page.getByRole('table', { name: 'ภาพรวมผลการเรียน' }).getByRole('cell'),
+    ).toHaveText(['1', '0', '1'])
+    await expect(page.getByRole('table', { name: 'ภาพรวมการเงิน' }).getByRole('cell')).toHaveText([
+      '0.00',
+      '0.00',
+      '0.00',
+    ])
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.screenshot({ path: 'test-results/dashboard-light.png' })
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.screenshot({ path: 'test-results/dashboard-dark.png' })
+    await page.getByRole('button', { name: 'โหลดภาพรวมใหม่', exact: true }).click()
+    await expect(
+      page.getByRole('table', { name: 'ภาพรวมนักเรียน' }).getByRole('cell').first(),
+    ).toHaveText('2')
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
     await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
     await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
     dialog = page.getByRole('dialog')
@@ -276,6 +297,10 @@ test('manages academics, attendance, assessments and finalized grades through de
     await expect(page.getByRole('button', { name: 'เพิ่มรายวิชาที่เปิดสอน' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'รายงานการเงิน', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'ภาพรวมโรงเรียน', exact: true })).toHaveCount(0)
+    expect(await page.evaluate(async () => (await window.school.dashboard.summary()).success)).toBe(
+      false,
+    )
     expect(await page.evaluate(async () => (await window.school.billing.report()).success)).toBe(
       false,
     )

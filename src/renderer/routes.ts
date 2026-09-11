@@ -2,6 +2,13 @@ import type { PermissionCode } from '../shared/permissions'
 import type { AcademicKind } from '../shared/schemas/academic'
 export const routes = [
   {
+    path: '/dashboard',
+    label: 'ภาพรวมโรงเรียน',
+    permission: 'dashboard.read',
+    manage: 'dashboard.read',
+    load: () => import('./pages/Dashboard.svelte'),
+  },
+  {
     path: '/students',
     label: 'นักเรียน',
     permission: 'student.read',

@@ -1,3 +1,4 @@
+import { DashboardService } from '../src/main/services/dashboard.service'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -707,6 +708,18 @@ it('cancels a transfer atomically, retains the original row and frees its dates 
   const replacement = students.get(1, pupil.id).enrollments[0]!
   expect(replacement.history[1]!.id).not.toBe(input.historyId)
   expect(replacement.cancelledHistory).toHaveLength(1)
+  enrollments.end(1, {
+    id,
+    expectedUpdatedAt: replacement.updatedAt,
+    endDate: '2026-06-01',
+    status: 'withdrawn',
+    reason: 'closed after correction',
+  })
+  const closed = students.get(1, pupil.id).enrollments[0]!
+  expect(new DashboardService(connection.db, auth).summary(1).students).toEqual({
+    active: 2,
+    enrolled: 1,
+  })
   const audit = connection.sqlite
     .prepare("SELECT old_data,new_data FROM audit_log WHERE action='enrollment.cancel-transfer'")
     .get() as { old_data: string; new_data: string }
@@ -721,7 +734,7 @@ it('cancels a transfer atomically, retains the original row and frees its dates 
   expect(() =>
     enrollments.cancelTransfer(1, {
       ...input,
-      expectedUpdatedAt: replacement.updatedAt,
+      expectedUpdatedAt: closed.updatedAt,
       historyId: replacement.history[1]!.id,
     }),
   ).toThrow('ไม่พบการลงทะเบียน')

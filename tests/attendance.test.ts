@@ -1,3 +1,4 @@
+import { DashboardService } from '../src/main/services/dashboard.service'
 import { ScoresService } from '../src/main/services/scores.service'
 import { BillingService } from '../src/main/services/billing.service'
 import { PaymentService } from '../src/main/services/payment.service'
@@ -57,6 +58,121 @@ afterEach(() => {
   vi.useRealTimers()
   connection.close()
   rmSync(directory, { recursive: true, force: true })
+})
+it('aggregates dated dashboard membership and today’s per-session marks without cancelled or foreign-school data', () => {
+  const dashboard = new DashboardService(connection.db, auth)
+  expect(dashboard.summary(1)).toMatchObject({
+    date: '2026-06-15',
+    students: { active: 30, enrolled: 30 },
+    grades: { courses: 15, finalized: 0, pending: 15 },
+    attendance: { draft: 0, saved: 0, unmarked: 0 },
+    finance: { balance: '0.00' },
+  })
+  service.create(1, { timetableId: slot.id, date })
+  const first = service.create(1, {
+    courseId: slot.courseId,
+    date: '2026-06-15',
+    startTime: '13:00',
+    endTime: '14:00',
+    creationNote: 'today',
+  })
+  const marked = service.save(1, {
+    id: first.id,
+    expectedUpdatedAt: first.updatedAt,
+    complete: false,
+    entries: first.entries.map((r, i) => ({
+      studentId: r.studentId,
+      status: (['present', 'absent', 'late', 'excused'] as const)[i] ?? null,
+      note: '',
+    })),
+  })
+  expect(dashboard.summary(1).attendance).toEqual({
+    draft: 1,
+    saved: 0,
+    present: 1,
+    absent: 1,
+    late: 1,
+    excused: 1,
+    unmarked: 6,
+  })
+  const second = service.create(1, {
+    courseId: slot.courseId,
+    date: '2026-06-15',
+    startTime: '14:00',
+    endTime: '15:00',
+    creationNote: 'second lesson',
+  })
+  service.save(1, {
+    id: second.id,
+    expectedUpdatedAt: second.updatedAt,
+    complete: true,
+    entries: second.entries.map((r) => ({ studentId: r.studentId, status: 'present', note: '' })),
+  })
+  expect(dashboard.summary(1).attendance).toEqual({
+    draft: 1,
+    saved: 1,
+    present: 11,
+    absent: 1,
+    late: 1,
+    excused: 1,
+    unmarked: 6,
+  })
+  service.transition(1, {
+    id: marked.id,
+    expectedUpdatedAt: marked.updatedAt,
+    action: 'cancel',
+    reason: 'cancel draft',
+  })
+  expect(dashboard.summary(1).attendance).toEqual({
+    draft: 0,
+    saved: 1,
+    present: 10,
+    absent: 0,
+    late: 0,
+    excused: 0,
+    unmarked: 0,
+  })
+  const other = students
+      .list(1, query)
+      .items.find((p) => !first.entries.some((e) => e.studentId === p.id))!,
+    record = students.get(1, other.id).enrollments[0]!
+  enrollments.end(1, {
+    id: record.id,
+    expectedUpdatedAt: record.updatedAt,
+    endDate: '2026-06-15',
+    status: 'withdrawn',
+    reason: 'end today',
+  })
+  expect(dashboard.summary(1).students).toEqual({ active: 30, enrolled: 29 })
+  const future = students.save(1, {
+    data: { ...students.get(1, other.id).data, studentCode: 'FUTURE', nationalId: '' },
+    guardians: [],
+  })
+  const room = students.get(1, first.entries[0]!.studentId).enrollments[0]!.history[0]!.classroomId
+  enrollments.create(1, {
+    studentId: future.id,
+    academicYearId: record.academicYearId,
+    classroomId: room,
+    startDate: '2026-06-16',
+  })
+  expect(dashboard.summary(1).students).toEqual({ active: 31, enrolled: 29 })
+  const foreign = randomUUID(),
+    now = new Date().toISOString()
+  connection.sqlite
+    .prepare('INSERT INTO school (id,code,name_th,created_at,updated_at) VALUES (?,?,?,?,?)')
+    .run(foreign, 'FOREIGN', 'Foreign', now, now)
+  connection.sqlite.prepare('UPDATE course SET school_id=? WHERE id=?').run(foreign, slot.courseId)
+  const result = dashboard.summary(1)
+  expect(result.attendance).toEqual({
+    draft: 0,
+    saved: 0,
+    present: 0,
+    absent: 0,
+    late: 0,
+    excused: 0,
+    unmarked: 0,
+  })
+  expect(result.grades).toEqual({ courses: 14, finalized: 0, pending: 14 })
 })
 it('blocks reopening a closure until affected attendance is cancelled and keeps prior snapshots', () => {
   const first = service.create(1, { timetableId: slot.id, date }),

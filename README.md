@@ -66,6 +66,10 @@ IPC returns `AppResult<T>` and validates both main-frame sender/origin and paylo
 
 Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [Primer](https://primer.style/) is visual inspiration only, not copied GitHub code. Shared controls live in `src/renderer/components/ui` without a brand prefix.
 
+## Dashboard
+
+The dashboard uses current SQLite aggregates, not sample data. It requires school-wide `dashboard.read`; student, attendance, grade and finance sections independently require their domain's school-wide read grant. Unauthorized sections are omitted by Main. It shows active student records and today's current-year membership, today's per-session attendance (unmarked is not absent), current-term active-course finalization, and the existing finance totals. Cancelled transfers/sessions and reopened grade revisions do not inflate counts. Refresh reloads one consistent database snapshot; finance remains all-time current status, not historical accounting.
+
 ## Backup and recovery
 
 Pre-migration snapshots use SQLite's online backup API, not a live filesystem copy. Automatic/manual backup settings UI, retention and restore workflow are still pending. Never copy only a live WAL database file. Preserve the database and its WAL/SHM files when investigating a failure; contact the administrator rather than deleting them.

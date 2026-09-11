@@ -324,6 +324,26 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     ])
     await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
     await page.screenshot({ path: 'test-results/finance-report-dark.png' })
+    await page.getByRole('link', { name: 'ภาพรวมโรงเรียน', exact: true }).click()
+    await expect(page.getByRole('table', { name: 'ภาพรวมการเงิน' }).getByRole('cell')).toHaveText([
+      '2.02',
+      '0.00',
+      '2.02',
+    ])
+    await expect(page.getByRole('table', { name: 'ภาพรวมการเข้าเรียนวันนี้' })).toHaveCount(0)
+    await expect(page.getByRole('table', { name: 'ภาพรวมผลการเรียน' })).toHaveCount(0)
+    const dashboard = await page.evaluate(() => window.school.dashboard.summary())
+    expect(dashboard.success).toBe(true)
+    if (dashboard.success) {
+      expect(dashboard.data).not.toHaveProperty('attendance')
+      expect(dashboard.data).not.toHaveProperty('grades')
+    }
+    await page.reload()
+    await expect(page.getByRole('table', { name: 'ภาพรวมการเงิน' }).getByRole('cell')).toHaveText([
+      '2.02',
+      '0.00',
+      '2.02',
+    ])
     expect(errors).toEqual([])
   } finally {
     await app.evaluate(({ BrowserWindow }) => {

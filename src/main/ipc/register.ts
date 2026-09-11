@@ -1,3 +1,4 @@
+import type { DashboardService } from '../services/dashboard.service'
 import { registerPaymentIpc } from './payment.ipc'
 import type { PaymentService } from '../services/payment.service'
 import { registerBillingIpc } from './billing.ipc'
@@ -53,6 +54,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    dashboard: DashboardService
     auth: AuthService
     setup: SetupService
     system: SystemService
@@ -96,6 +98,7 @@ export function registerIpc(
       }
     })
   }
+  handle('dashboard:summary', z.undefined(), (_, sender) => services.dashboard.summary(sender))
   handle('system:status', z.undefined(), () => services.system.status())
   handle('setup:complete', setupSchema, async (payload) => {
     await services.setup.complete(payload)

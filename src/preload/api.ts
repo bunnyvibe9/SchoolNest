@@ -3,6 +3,7 @@ import type { SchoolApi } from '../shared/types/api'
 
 // Each exposed function has a fixed channel; renderer never chooses an IPC channel.
 export const schoolApi: SchoolApi = {
+  dashboard: { summary: () => ipcRenderer.invoke('dashboard:summary') },
   payments: {
     list: (input) => ipcRenderer.invoke('payment:list', input),
     get: (id) => ipcRenderer.invoke('payment:get', { id }),
