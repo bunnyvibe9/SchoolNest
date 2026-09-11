@@ -276,6 +276,7 @@ test('finance staff issue invoices, allocate and reverse payments with persisten
     await page.getByRole('link', { name: 'นักเรียน', exact: true }).click()
     await page.getByRole('button', { name: 'ดูข้อมูล', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'การเข้าเรียน', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'ผลการเรียน', exact: true })).toHaveCount(0)
     await page.getByRole('tab', { name: 'การเงิน', exact: true }).click()
     await expect(
       page.getByRole('button', { name: 'ดู INV-2026-000001', exact: true }),

@@ -159,6 +159,39 @@ it('finalizes immutable snapshots, locks writes and preserves prior revisions af
   expect(revisions).toHaveLength(2)
   expect(revisions[1]!.createdAt > revisions[0]!.reopenedAt!).toBe(true)
 })
+it('projects only one student from immutable revisions and distinguishes reopened from current results', () => {
+  const sheets = completed(),
+    studentId = sheets[0]!.entries[0]!.studentId
+  expect(service.studentHistory(1, { ...query, studentId }).total).toBe(0)
+  const preview = service.preview(1, courseId),
+    id = service.finalize(1, { courseId, fingerprint: preview.fingerprint })
+  const history = service.studentHistory(1, { ...query, studentId })
+  expect(history.total).toBe(1)
+  expect(history.items[0]).toMatchObject({
+    ...preview.snapshot.results[0],
+    id,
+    courseId,
+    label: preview.snapshot.label,
+    maxScore: preview.snapshot.maxScore,
+    reopenedAt: null,
+  })
+  expect(history.items[0]).not.toHaveProperty('scores')
+  expect(history.items[0]).not.toHaveProperty('results')
+  expect(service.studentHistory(1, { ...query, studentId: randomUUID() }).total).toBe(0)
+  expect(service.studentHistory(1, { ...query, studentId, search: 'no such course' }).total).toBe(0)
+  service.reopen(1, { id, reason: 'correction' })
+  expect(service.studentHistory(1, { ...query, studentId, currentOnly: true }).total).toBe(0)
+  const next = service.preview(1, courseId),
+    nextId = service.finalize(1, { courseId, fingerprint: next.fingerprint })
+  const current = service.studentHistory(1, { ...query, studentId, currentOnly: true })
+  expect(current.items.map((r) => r.id)).toEqual([nextId])
+  const page = service.studentHistory(1, { ...query, studentId, pageSize: 1 })
+  expect(page.total).toBe(2)
+  expect(page.items.map((r) => r.id)).toEqual([nextId])
+  expect(
+    service.studentHistory(1, { ...query, studentId, page: 2, pageSize: 1 }).items[0],
+  ).toMatchObject({ id, reason: 'correction', percentage: '0.00' })
+})
 it('rejects stale previews, incomplete scores and incomplete weights', () => {
   const sheets = completed(),
     preview = service.preview(1, courseId),
@@ -259,6 +292,12 @@ it('filters grade books, sheets and snapshots by assigned courses for both reads
   expect(() => service.book(2, courseId)).toThrow('ไม่พบรายวิชา')
   expect(() => service.get(2, sheets[0]!.id)).toThrow('ไม่พบรายวิชา')
   expect(() => service.revision(2, id)).toThrow('ไม่พบรายวิชา')
+  expect(
+    service.studentHistory(2, { ...query, studentId: sheets[0]!.entries[0]!.studentId }).total,
+  ).toBe(0)
+  expect(() =>
+    service.studentHistory(99, { ...query, studentId: sheets[0]!.entries[0]!.studentId }),
+  ).toThrow()
   expect(() =>
     service.save(2, {
       id: sheets[0]!.id,

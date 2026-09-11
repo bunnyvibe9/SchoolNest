@@ -32,6 +32,8 @@ import type {
   GradePreview,
   GradeSnapshot,
   ScoreSheetDetails,
+  StudentGradeHistoryInput,
+  StudentGradeHistoryItem,
   ScoreSheetCreateInput,
   ScoresSaveInput,
   ScoreSheetCancelInput,
@@ -133,6 +135,9 @@ export interface SchoolApi {
     save(input: GradingSaveInput): Promise<AppResult<GradingDetails>>
   }
   scores: {
+    studentHistory(
+      input: StudentGradeHistoryInput,
+    ): Promise<AppResult<{ items: StudentGradeHistoryItem[]; total: number }>>
     book(courseId: string): Promise<AppResult<GradeBook>>
     get(id: string): Promise<AppResult<ScoreSheetDetails>>
     create(input: ScoreSheetCreateInput): Promise<AppResult<ScoreSheetDetails>>

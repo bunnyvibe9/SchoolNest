@@ -1,3 +1,4 @@
+import { ScoresService } from '../src/main/services/scores.service'
 import { BillingService } from '../src/main/services/billing.service'
 import { PaymentService } from '../src/main/services/payment.service'
 import { timetable } from '../src/main/database/schema/timetable'
@@ -462,6 +463,9 @@ it('does not turn student profile access into attendance or finance history acce
   expect(() => service.history(2, { ...query, studentId })).toThrow()
   expect(() => new BillingService(connection.db, auth).list(2, { ...query, studentId })).toThrow()
   expect(() => new PaymentService(connection.db, auth).list(2, { ...query, studentId })).toThrow()
+  expect(() =>
+    new ScoresService(connection.db, auth).studentHistory(2, { ...query, studentId }),
+  ).toThrow()
 })
 it('validates ad-hoc attendance dates, times, creation reasons and scoped course IDs', () => {
   const input = {

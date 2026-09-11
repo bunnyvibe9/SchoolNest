@@ -14,6 +14,7 @@
   import Dialog from '../components/ui/Dialog.svelte'
   import Pagination from '../components/ui/Pagination.svelte'
   import SearchInput from '../components/ui/SearchInput.svelte'
+  import StudentGrades from '../components/shared/StudentGrades.svelte'
   import StudentAttendance from '../components/shared/StudentAttendance.svelte'
   import StudentBilling from '../components/shared/StudentBilling.svelte'
   import StudentEditor from '../components/shared/StudentEditor.svelte'
@@ -38,6 +39,7 @@
     search = $state(''),
     active = $state('all'),
     tab = $state('overview'),
+    canReadGrades = $state(false),
     canReadAttendance = $state(false),
     canReadBilling = $state(false),
     canCreate = $state(false),
@@ -55,6 +57,7 @@
     ...(canReadAttendance
       ? [{ value: 'attendance', label: 'การเข้าเรียน', panelId: 'student-attendance' }]
       : []),
+    ...(canReadGrades ? [{ value: 'grades', label: 'ผลการเรียน', panelId: 'student-grades' }] : []),
     ...(canReadBilling ? [{ value: 'billing', label: 'การเงิน', panelId: 'student-billing' }] : []),
   ])
   const statuses = {
@@ -125,6 +128,7 @@
     void load()
     void window.school.auth.current().then((reply) => {
       if (alive && reply.success) {
+        canReadGrades = !!reply.data?.permissions.includes('grade.read')
         canReadAttendance = !!reply.data?.permissions.includes('attendance.read')
         canReadBilling = !!reply.data?.permissions.includes('billing.read')
         canCreate = !!reply.data?.permissions.includes('student.create')
@@ -225,6 +229,9 @@
         ผู้ปกครองหนึ่งคนเชื่อมโยงกับนักเรียนหลายคนได้ การนำออกไม่ลบประวัติผู้ปกครอง
       </p>
     {:else if tab === 'attendance' && canReadAttendance}{#key selected.id}<StudentAttendance
+          studentId={selected.id}
+        />{/key}
+    {:else if tab === 'grades' && canReadGrades}{#key selected.id}<StudentGrades
           studentId={selected.id}
         />{/key}
     {:else if tab === 'billing' && canReadBilling}{#key selected.id}<StudentBilling

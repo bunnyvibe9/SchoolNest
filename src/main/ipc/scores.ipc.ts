@@ -2,6 +2,7 @@ import type { IpcRegistrar } from './register'
 import type { ScoresService } from '../services/scores.service'
 import { academicIdSchema } from '../../shared/schemas/academic'
 import {
+  studentGradeHistorySchema,
   scoreSheetCreateSchema,
   scoresSaveSchema,
   scoreSheetCancelSchema,
@@ -9,6 +10,9 @@ import {
   gradeReopenSchema,
 } from '../../shared/schemas/scores'
 export function registerScoresIpc(handle: IpcRegistrar, service: ScoresService) {
+  handle('grade:student-history', studentGradeHistorySchema, (input, sender) =>
+    service.studentHistory(sender, input),
+  )
   handle('scores:book', academicIdSchema, ({ id }, sender) => service.book(sender, id))
   handle('scores:get', academicIdSchema, ({ id }, sender) => service.get(sender, id))
   handle('scores:create', scoreSheetCreateSchema, (input, sender) => service.create(sender, input))

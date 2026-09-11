@@ -13,6 +13,8 @@ import { AppError } from '../utils/errors'
 import { schoolDate } from './enrollment-rules'
 import { calculateGrade } from './grade-calculation'
 import {
+  studentGradeHistorySchema,
+  type StudentGradeHistoryInput,
   scoreSheetCreateSchema,
   scoresSaveSchema,
   scoreSheetCancelSchema,
@@ -75,6 +77,14 @@ export class ScoresService {
         .some((definition) => definition.id === row.assessmentId && definition.active),
       finalized: !!r.current(courseId),
     }
+  }
+  studentHistory(sender: number, raw: StudentGradeHistoryInput) {
+    const scope = new AssessmentService(this.db, this.auth).scope(sender, 'grade.read')
+    return new ScoresRepository(this.db).studentHistory(
+      scope.user.schoolId,
+      studentGradeHistorySchema.parse(raw),
+      scope.employeeId,
+    )
   }
   book(sender: number, courseId: string) {
     const { offering } = this.context(this.db, sender, 'grade.read', courseId),

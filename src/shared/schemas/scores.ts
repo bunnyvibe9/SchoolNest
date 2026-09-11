@@ -1,3 +1,4 @@
+import { listSchema } from './user'
 import { z } from 'zod'
 import type { AssessmentItem } from './assessment'
 export const scoreValueSchema = z
@@ -58,6 +59,21 @@ export interface ScoreSheetDetails extends ScoreSheetSummary {
   entries: ScoreEntry[]
   assessmentActive: boolean
   finalized: boolean
+}
+export const studentGradeHistorySchema = listSchema.extend({
+  studentId: z.uuid(),
+  currentOnly: z.boolean().optional(),
+})
+export type StudentGradeHistoryInput = z.infer<typeof studentGradeHistorySchema>
+export interface StudentGradeHistoryItem extends GradeResult {
+  id: string
+  courseId: string
+  label: string
+  maxScore: string
+  rosterDate: string
+  createdAt: string
+  reopenedAt: string | null
+  reason: string
 }
 export interface GradeResult {
   studentId: string

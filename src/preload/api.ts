@@ -29,6 +29,7 @@ export const schoolApi: SchoolApi = {
     save: (input) => ipcRenderer.invoke('grading:save', input),
   },
   scores: {
+    studentHistory: (input) => ipcRenderer.invoke('grade:student-history', input),
     book: (id) => ipcRenderer.invoke('scores:book', { id }),
     get: (id) => ipcRenderer.invoke('scores:get', { id }),
     create: (data) => ipcRenderer.invoke('scores:create', data),

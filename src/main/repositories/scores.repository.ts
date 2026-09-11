@@ -1,13 +1,68 @@
-import { and, eq, gte, isNull } from 'drizzle-orm'
+import { and, eq, gte, isNull, sql, count, desc } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import { scoreSheet, studentScore, gradeRevision } from '../database/schema/scores'
 import { assessment } from '../database/schema/assessment'
 import { course } from '../database/schema/teaching'
 import { gradingSchemeItem } from '../database/schema/grade'
 import type { AttendanceRepository } from './attendance.repository'
-import type { ScoresSaveInput, GradeSnapshot } from '../../shared/schemas/scores'
+import { assignedAcademicFilter } from './academic-scope'
+import { search } from './search'
+import type {
+  StudentGradeHistoryInput,
+  StudentGradeHistoryItem,
+  ScoresSaveInput,
+  GradeSnapshot,
+} from '../../shared/schemas/scores'
 export class ScoresRepository {
   constructor(private readonly db: SchoolDatabase) {}
+  // ponytail: scans revision JSON; index per-student revision rows if history queries become slow.
+  studentHistory(schoolId: string, input: StudentGradeHistoryInput, employeeId?: string) {
+    const label = sql<string>`json_extract(${gradeRevision.payload}, '$.label')`,
+      result = sql`json_each(${gradeRevision.payload}, '$.results') AS student_result`,
+      match = sql`json_extract(student_result.value, '$.studentId') = ${input.studentId}`,
+      where = and(
+        eq(course.schoolId, schoolId),
+        employeeId ? assignedAcademicFilter('course', course.id, employeeId) : undefined,
+        input.currentOnly ? isNull(gradeRevision.reopenedAt) : undefined,
+        search([label], input.search),
+      )
+    const items: StudentGradeHistoryItem[] = this.db
+      .select({
+        id: gradeRevision.id,
+        courseId: gradeRevision.courseId,
+        label,
+        maxScore: sql<string>`json_extract(${gradeRevision.payload}, '$.maxScore')`,
+        rosterDate: sql<string>`json_extract(${gradeRevision.payload}, '$.rosterDate')`,
+        createdAt: gradeRevision.createdAt,
+        reopenedAt: gradeRevision.reopenedAt,
+        reason: gradeRevision.reason,
+        studentId: sql<string>`json_extract(student_result.value, '$.studentId')`,
+        studentCode: sql<string>`json_extract(student_result.value, '$.studentCode')`,
+        studentName: sql<string>`json_extract(student_result.value, '$.studentName')`,
+        percentage: sql<string>`json_extract(student_result.value, '$.percentage')`,
+        coursePoints: sql<string>`json_extract(student_result.value, '$.coursePoints')`,
+        grade: sql<string>`json_extract(student_result.value, '$.grade')`,
+        gradePoint: sql<string>`json_extract(student_result.value, '$.gradePoint')`,
+      })
+      .from(gradeRevision)
+      .innerJoin(course, eq(course.id, gradeRevision.courseId))
+      .innerJoin(result, match)
+      .where(where)
+      .orderBy(desc(gradeRevision.createdAt), gradeRevision.id)
+      .limit(input.pageSize)
+      .offset((input.page - 1) * input.pageSize)
+      .all()
+    return {
+      items,
+      total: this.db
+        .select({ n: count() })
+        .from(gradeRevision)
+        .innerJoin(course, eq(course.id, gradeRevision.courseId))
+        .innerJoin(result, match)
+        .where(where)
+        .get()!.n,
+    }
+  }
   sheet(id: string) {
     return this.db.select().from(scoreSheet).where(eq(scoreSheet.id, id)).get()
   }
