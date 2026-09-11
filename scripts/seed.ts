@@ -1,3 +1,5 @@
+import { seedInvoices } from './seed-invoices'
+import { BillingService } from '../src/main/services/billing.service'
 import { seedScores } from './seed-scores'
 import { ScoresService } from '../src/main/services/scores.service'
 import { seedAssessments } from './seed-assessments'
@@ -62,10 +64,14 @@ async function main() {
         new AttendanceService(database.db, auth),
         1,
       )
-      return { attendance, ...seedScores(academics, new ScoresService(database.db, auth), 1) }
+      return {
+        attendance,
+        ...seedScores(academics, new ScoresService(database.db, auth), 1),
+        ...seedInvoices(new BillingService(database.db, auth), 1),
+      }
     })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Finance demo data follows later modules.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Seeded ${seeded.invoices} invoices (${seeded.cancelledInvoices} cancelled) and two fee types. Payment demo data follows the payment module.`,
     )
   } finally {
     database.close()

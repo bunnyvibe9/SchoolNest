@@ -3,6 +3,16 @@ import type { SchoolApi } from '../shared/types/api'
 
 // Each exposed function has a fixed channel; renderer never chooses an IPC channel.
 export const schoolApi: SchoolApi = {
+  billing: {
+    fees: (input) => ipcRenderer.invoke('billing:fees', input),
+    saveFee: (input) => ipcRenderer.invoke('billing:save-fee', input),
+    students: (input) => ipcRenderer.invoke('billing:students', input),
+    list: (input) => ipcRenderer.invoke('billing:list', input),
+    get: (id) => ipcRenderer.invoke('billing:get', { id }),
+    preview: (input) => ipcRenderer.invoke('billing:preview', input),
+    issue: (input) => ipcRenderer.invoke('billing:issue', input),
+    cancel: (input) => ipcRenderer.invoke('billing:cancel', input),
+  },
   grading: {
     list: (input) => ipcRenderer.invoke('grading:list', input),
     get: (id) => ipcRenderer.invoke('grading:get', { id }),

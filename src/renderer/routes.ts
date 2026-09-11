@@ -109,6 +109,20 @@ export const routes = [
     load: () => import('./pages/Timetable.svelte'),
   },
   {
+    path: '/invoices',
+    label: 'ใบแจ้งหนี้',
+    permission: 'billing.read',
+    manage: 'billing.manage',
+    load: () => import('./pages/Invoices.svelte'),
+  },
+  {
+    path: '/fee-types',
+    label: 'ประเภทค่าธรรมเนียม',
+    permission: 'billing.read',
+    manage: 'billing.manage',
+    load: () => import('./pages/FeeTypes.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',

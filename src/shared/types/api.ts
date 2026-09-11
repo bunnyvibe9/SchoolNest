@@ -1,4 +1,16 @@
 import type {
+  FeeItem,
+  FeeListInput,
+  FeeSaveInput,
+  InvoiceSummary,
+  InvoiceDetails,
+  InvoicePreview,
+  InvoiceDraftInput,
+  InvoiceIssueInput,
+  InvoiceListInput,
+  InvoiceCancelInput,
+} from '../schemas/billing'
+import type {
   GradingDetails,
   GradingItem,
   GradingListInput,
@@ -78,6 +90,18 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  billing: {
+    fees(input: FeeListInput): Promise<AppResult<{ items: FeeItem[]; total: number }>>
+    saveFee(input: FeeSaveInput): Promise<AppResult<FeeItem>>
+    students(
+      input: ListInput,
+    ): Promise<AppResult<{ items: { id: string; label: string }[]; total: number }>>
+    list(input: InvoiceListInput): Promise<AppResult<{ items: InvoiceSummary[]; total: number }>>
+    get(id: string): Promise<AppResult<InvoiceDetails>>
+    preview(input: InvoiceDraftInput): Promise<AppResult<InvoicePreview>>
+    issue(input: InvoiceIssueInput): Promise<AppResult<InvoiceDetails>>
+    cancel(input: InvoiceCancelInput): Promise<AppResult<InvoiceDetails>>
+  }
   grading: {
     list(input: GradingListInput): Promise<AppResult<{ items: GradingItem[]; total: number }>>
     get(id: string): Promise<AppResult<GradingDetails>>
