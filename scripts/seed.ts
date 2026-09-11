@@ -1,3 +1,5 @@
+import { seedScores } from './seed-scores'
+import { ScoresService } from '../src/main/services/scores.service'
 import { seedAssessments } from './seed-assessments'
 import { AssessmentService } from '../src/main/services/assessment.service'
 import { seedAttendance } from './seed-attendance'
@@ -43,7 +45,7 @@ async function main() {
     })
     const auth = new AuthService(new AuthRepository(database.db))
     await auth.login(1, { username: 'demo.admin', password })
-    const attendanceCount = database.db.transaction(() => {
+    const seeded = database.db.transaction(() => {
       const academics = new AcademicService(database.db, auth)
       seedAcademics(academics, 1)
       seedAssessments(academics, new AssessmentService(database.db, auth), 1)
@@ -54,15 +56,16 @@ async function main() {
         new EnrollmentService(database.db, auth),
         1,
       )
-      return seedAttendance(
+      const attendance = seedAttendance(
         academics,
         new TimetableService(database.db, auth),
         new AttendanceService(database.db, auth),
         1,
       )
+      return { attendance, ...seedScores(academics, new ScoresService(database.db, auth), 1) }
     })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${attendanceCount} attendance sessions. Seeded 45 assessment definitions (no scores). Grade results and finance demo data follow later modules.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Finance demo data follows later modules.`,
     )
   } finally {
     database.close()

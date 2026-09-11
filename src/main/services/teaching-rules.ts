@@ -1,3 +1,4 @@
+import { ScoresRepository } from '../repositories/scores.repository'
 import { AssessmentRepository } from '../repositories/assessment.repository'
 import type { SaveAcademicInput } from '../../shared/schemas/academic'
 import { TimetableRepository } from '../repositories/timetable.repository'
@@ -53,8 +54,18 @@ export function saveTeaching(
     }
     const slots = new TimetableRepository(db).forCourse(id)
     const assessments = new AssessmentRepository(db)
+    if (new ScoresRepository(db).current(id)) {
+      const previous = r.course(id)!
+      assertRule(
+        previous.maxScore === data.maxScore && previous.gradingSchemeId === data.gradingSchemeId,
+        'ต้องเปิดแก้ไขผลการเรียนก่อนเปลี่ยนเกณฑ์หรือคะแนนเต็มรายวิชา',
+      )
+    }
     if (!data.active)
-      assertRule(!assessments.activeWeights(id).length, 'กรุณาปิดรายการประเมินของรายวิชานี้ก่อน')
+      assertRule(
+        !assessments.activeWeights(id).length || !!new ScoresRepository(db).current(id),
+        'กรุณาปิดรายการประเมินของรายวิชานี้ก่อน',
+      )
     if (slots.length || assessments.hasCourse(id)) {
       const previous = r.course(id)!
       assertRule(

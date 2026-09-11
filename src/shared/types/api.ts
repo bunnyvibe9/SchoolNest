@@ -1,4 +1,15 @@
 import type {
+  GradeBook,
+  GradePreview,
+  GradeSnapshot,
+  ScoreSheetDetails,
+  ScoreSheetCreateInput,
+  ScoresSaveInput,
+  ScoreSheetCancelInput,
+  GradeFinalizeInput,
+  GradeReopenInput,
+} from '../schemas/scores'
+import type {
   AssessmentItem,
   AssessmentListInput,
   AssessmentSaveInput,
@@ -61,6 +72,17 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  scores: {
+    book(courseId: string): Promise<AppResult<GradeBook>>
+    get(id: string): Promise<AppResult<ScoreSheetDetails>>
+    create(input: ScoreSheetCreateInput): Promise<AppResult<ScoreSheetDetails>>
+    save(input: ScoresSaveInput): Promise<AppResult<ScoreSheetDetails>>
+    cancel(input: ScoreSheetCancelInput): Promise<AppResult<ScoreSheetDetails>>
+    preview(courseId: string): Promise<AppResult<GradePreview>>
+    finalize(input: GradeFinalizeInput): Promise<AppResult<string>>
+    revision(id: string): Promise<AppResult<GradeSnapshot>>
+    reopen(input: GradeReopenInput): Promise<AppResult<null>>
+  }
   assessments: {
     findAll(
       input: AssessmentListInput,

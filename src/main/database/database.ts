@@ -1,3 +1,4 @@
+import * as scores from './schema/scores'
 import * as assessments from './schema/assessment'
 import * as attendance from './schema/attendance'
 import Database from 'better-sqlite3'
@@ -37,6 +38,7 @@ export function openDatabase(filename: string, migrationsFolder: string) {
         ...timetables,
         ...attendance,
         ...assessments,
+        ...scores,
       },
     })
     migrate(db, { migrationsFolder })

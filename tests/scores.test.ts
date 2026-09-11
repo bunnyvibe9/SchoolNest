@@ -1,0 +1,346 @@
+import { beforeEach, afterEach, it, expect, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { randomUUID } from 'node:crypto'
+import { openDatabase } from '../src/main/database/database'
+import { SetupService } from '../src/main/services/setup.service'
+import { AuthService } from '../src/main/services/auth.service'
+import { AuthRepository } from '../src/main/repositories/auth.repository'
+import { AcademicService } from '../src/main/services/academic.service'
+import { AssessmentService } from '../src/main/services/assessment.service'
+import { ScoresService } from '../src/main/services/scores.service'
+import { StudentService } from '../src/main/services/student.service'
+import { EnrollmentService } from '../src/main/services/enrollment.service'
+import { UserService } from '../src/main/services/user.service'
+import { RoleService } from '../src/main/services/role.service'
+import { seedAcademics } from '../scripts/seed-academics'
+import { seedStudents } from '../scripts/seed-students'
+import { seedScores } from '../scripts/seed-scores'
+import { seedAssessments } from '../scripts/seed-assessments'
+import { calculateGrade } from '../src/main/services/grade-calculation'
+import { defaultGradeRanges } from '../src/main/services/default-grading'
+import { setupInput } from './fixtures'
+let directory: string,
+  connection: ReturnType<typeof openDatabase>,
+  auth: AuthService,
+  academics: AcademicService,
+  assessments: AssessmentService,
+  service: ScoresService,
+  students: StudentService,
+  enrollments: EnrollmentService,
+  courseId: string
+const query = { page: 1, pageSize: 100, search: '' },
+  rosterDate = '2026-06-01'
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-15T05:00:00Z'))
+  directory = mkdtempSync(join(tmpdir(), 'school-scores-'))
+  connection = openDatabase(join(directory, 'school.db'), resolve('src/main/database/migrations'))
+  await new SetupService(connection.db).complete(setupInput)
+  auth = new AuthService(new AuthRepository(connection.db))
+  await auth.login(1, setupInput.admin)
+  academics = new AcademicService(connection.db, auth)
+  assessments = new AssessmentService(connection.db, auth)
+  students = new StudentService(connection.db, auth)
+  enrollments = new EnrollmentService(connection.db, auth)
+  service = new ScoresService(connection.db, auth)
+  seedAcademics(academics, 1)
+  seedStudents(academics, students, enrollments, 1)
+  seedAssessments(academics, assessments, 1)
+  courseId = academics.list(1, 'course', query).items[0]!.id
+})
+afterEach(() => {
+  vi.useRealTimers()
+  connection.close()
+  rmSync(directory, { recursive: true, force: true })
+})
+function completed() {
+  return service
+    .book(1, courseId)
+    .assessments.filter((a) => a.active)
+    .map((a) => {
+      const sheet = service.create(1, { assessmentId: a.id, rosterDate })
+      return service.save(1, {
+        id: sheet.id,
+        expectedUpdatedAt: sheet.updatedAt,
+        entries: sheet.entries.map((row, i) => ({
+          studentId: row.studentId,
+          score: i === 0 ? '0' : (Number(a.maxScore) * 0.8).toFixed(2),
+        })),
+      })
+    })
+}
+it('keeps zero distinct from blank and enforces exact rosters, score bounds and stale versions', () => {
+  const a = service.book(1, courseId).assessments[0]!,
+    sheet = service.create(1, { assessmentId: a.id, rosterDate })
+  expect(sheet.entries).toHaveLength(10)
+  expect(sheet.entries.every((e) => e.score === null)).toBe(true)
+  const entries = sheet.entries.map((e) => ({ studentId: e.studentId, score: '0' })),
+    input = { id: sheet.id, expectedUpdatedAt: sheet.updatedAt, entries }
+  expect(() => service.save(1, { ...input, entries: entries.slice(1) })).toThrow('รายชื่อ')
+  expect(() =>
+    service.save(1, {
+      ...input,
+      entries: entries.map((e, i) => (i ? e : { ...e, studentId: randomUUID() })),
+    }),
+  ).toThrow('รายชื่อ')
+  expect(() =>
+    service.save(1, { ...input, entries: entries.map((e) => ({ ...e, score: '20.01' })) }),
+  ).toThrow('คะแนนเต็ม')
+  expect(() =>
+    service.save(1, { ...input, entries: entries.map((e) => ({ ...e, score: '0.001' })) }),
+  ).toThrow()
+  const saved = service.save(1, input)
+  expect(saved.entries[0]!.score).toBe('0.00')
+  expect(() => service.save(1, input)).toThrow('ข้อมูลถูกเปลี่ยนแล้ว')
+  expect(() => service.preview(1, courseId)).toThrow('ครบทุกรายการ')
+})
+it('finalizes immutable snapshots, locks writes and preserves prior revisions after reopening', () => {
+  const sheets = completed(),
+    preview = service.preview(1, courseId)
+  expect(preview.snapshot.results[0]).toMatchObject({ percentage: '0.00', grade: 'F' })
+  expect(preview.snapshot.results[1]).toMatchObject({
+    percentage: '80.00',
+    coursePoints: '80.00',
+    grade: 'A',
+  })
+  const id = service.finalize(1, { courseId, fingerprint: preview.fingerprint }),
+    a = service.book(1, courseId).assessments[0]!
+  expect(() =>
+    assessments.save(1, {
+      courseId,
+      id: a.id,
+      expectedUpdatedAt: a.updatedAt,
+      name: a.name,
+      description: a.description,
+      maxScore: a.maxScore,
+      weight: a.weight,
+      sortOrder: a.sortOrder,
+      active: false,
+    }),
+  ).toThrow('เปิดแก้ไข')
+  const sheet = sheets[0]!,
+    input = {
+      id: sheet.id,
+      expectedUpdatedAt: sheet.updatedAt,
+      entries: sheet.entries.map((e) => ({ studentId: e.studentId, score: '1' })),
+    }
+  expect(() => service.save(1, input)).toThrow('เปิดแก้ไข')
+  expect(() =>
+    service.cancel(1, { id: sheet.id, expectedUpdatedAt: sheet.updatedAt, reason: 'เปลี่ยน' }),
+  ).toThrow('เปิดแก้ไข')
+  const offering = academics.get(1, 'course', { id: courseId })
+  if (offering.kind !== 'course') throw Error('course')
+  expect(() =>
+    academics.save(1, {
+      kind: 'course',
+      id: courseId,
+      expectedUpdatedAt: offering.updatedAt,
+      data: { ...offering.data, maxScore: 200 },
+    }),
+  ).toThrow('เปิดแก้ไข')
+  expect(
+    academics.save(1, {
+      kind: 'course',
+      id: courseId,
+      expectedUpdatedAt: offering.updatedAt,
+      data: { ...offering.data, active: false },
+    }),
+  ).toMatchObject({ data: { active: false } })
+  service.reopen(1, { id, reason: 'แก้คะแนนตามหลักฐาน' })
+  service.save(1, input)
+  expect(service.revision(1, id)).toEqual(preview.snapshot)
+  const next = service.preview(1, courseId),
+    nextId = service.finalize(1, { courseId, fingerprint: next.fingerprint })
+  expect(nextId).not.toBe(id)
+  const revisions = service.book(1, courseId).revisions
+  expect(revisions).toHaveLength(2)
+  expect(revisions[1]!.createdAt > revisions[0]!.reopenedAt!).toBe(true)
+})
+it('rejects stale previews, incomplete scores and incomplete weights', () => {
+  const sheets = completed(),
+    preview = service.preview(1, courseId),
+    sheet = sheets[0]!
+  const saved = service.save(1, {
+    id: sheet.id,
+    expectedUpdatedAt: sheet.updatedAt,
+    entries: sheet.entries.map((e) => ({ studentId: e.studentId, score: e.score })),
+  })
+  expect(() => service.finalize(1, { courseId, fingerprint: preview.fingerprint })).toThrow(
+    'ข้อมูลถูกเปลี่ยนแล้ว',
+  )
+  service.save(1, {
+    id: saved.id,
+    expectedUpdatedAt: saved.updatedAt,
+    entries: saved.entries.map((e, i) => ({ studentId: e.studentId, score: i ? e.score : null })),
+  })
+  expect(() => service.preview(1, courseId)).toThrow('คะแนนครบ')
+})
+it('protects dated rosters and assessment maxima, and cancels sheets without deleting scores', () => {
+  const a = service.book(1, courseId).assessments[0]!,
+    sheet = service.create(1, { assessmentId: a.id, rosterDate }),
+    student = students.get(1, sheet.entries[0]!.studentId),
+    enrollment = student.enrollments[0]!
+  expect(() =>
+    enrollments.end(1, {
+      id: enrollment.id,
+      expectedUpdatedAt: enrollment.updatedAt,
+      endDate: rosterDate,
+      status: 'withdrawn',
+      reason: 'ย้อนหลัง',
+    }),
+  ).toThrow('ใบคะแนน')
+  expect(() =>
+    assessments.save(1, {
+      courseId,
+      id: a.id,
+      expectedUpdatedAt: a.updatedAt,
+      name: a.name,
+      description: a.description,
+      maxScore: '10',
+      weight: a.weight,
+      sortOrder: a.sortOrder,
+      active: true,
+    }),
+  ).toThrow('คะแนนเต็ม')
+  const offering = academics.get(1, 'course', { id: courseId })
+  if (offering.kind !== 'course') throw Error('course')
+  const term = academics.get(1, 'semester', { id: offering.data.semesterId })
+  if (term.kind !== 'semester') throw Error('semester')
+  expect(() =>
+    academics.save(1, {
+      kind: 'semester',
+      id: term.id,
+      expectedUpdatedAt: term.updatedAt,
+      data: { ...term.data, endDate: '2026-09-30' },
+    }),
+  ).toThrow('ใบคะแนน')
+  const next = service.book(1, courseId).assessments[1]!
+  expect(() => service.create(1, { assessmentId: next.id, rosterDate: '2026-06-02' })).toThrow(
+    'วันอ้างอิงเดียวกัน',
+  )
+  service.cancel(1, { id: sheet.id, expectedUpdatedAt: sheet.updatedAt, reason: 'แก้รายชื่อ' })
+  enrollments.end(1, {
+    id: enrollment.id,
+    expectedUpdatedAt: enrollment.updatedAt,
+    endDate: rosterDate,
+    status: 'withdrawn',
+    reason: 'ย้อนหลัง',
+  })
+  const replacement = service.create(1, { assessmentId: a.id, rosterDate })
+  expect(replacement.entries).toHaveLength(9)
+  expect(service.get(1, sheet.id).entries).toHaveLength(10)
+})
+it('filters grade books, sheets and snapshots by assigned courses for both reads and writes', async () => {
+  const sheets = completed(),
+    preview = service.preview(1, courseId),
+    id = service.finalize(1, { courseId, fingerprint: preview.fingerprint }),
+    offering = academics.get(1, 'course', { id: courseId })
+  if (offering.kind !== 'course') throw Error('course')
+  const other = academics
+    .list(1, 'course', query)
+    .items.find(
+      (row) =>
+        row.kind === 'course' &&
+        row.data.teachers[0]!.teacherId !== offering.data.teachers[0]!.teacherId,
+    )!
+  if (other.kind !== 'course') throw Error('course')
+  const role = new RoleService(connection.db, auth).list(1).find((r) => r.code === 'teacher')!
+  await new UserService(connection.db, auth).create(1, {
+    username: 'other.grader',
+    password: 'other grader password',
+    email: '',
+    roleIds: [role.id],
+    employeeId: other.data.teachers[0]!.teacherId,
+  })
+  await auth.login(2, { username: 'other.grader', password: 'other grader password' })
+  expect(() => service.book(2, courseId)).toThrow('ไม่พบรายวิชา')
+  expect(() => service.get(2, sheets[0]!.id)).toThrow('ไม่พบรายวิชา')
+  expect(() => service.revision(2, id)).toThrow('ไม่พบรายวิชา')
+  expect(() =>
+    service.save(2, {
+      id: sheets[0]!.id,
+      expectedUpdatedAt: sheets[0]!.updatedAt,
+      entries: sheets[0]!.entries.map((row) => ({ studentId: row.studentId, score: '0' })),
+    }),
+  ).toThrow('ไม่พบรายวิชา')
+  expect(() => service.create(2, { assessmentId: sheets[0]!.assessmentId, rosterDate })).toThrow(
+    'ไม่พบรายวิชา',
+  )
+  expect(() => service.finalize(2, { courseId, fingerprint: preview.fingerprint })).toThrow(
+    'ไม่พบรายวิชา',
+  )
+  expect(() => service.reopen(2, { id, reason: 'ห้าม' })).toThrow('ไม่พบรายวิชา')
+  expect(() => service.preview(99, courseId)).toThrow()
+})
+it('rolls back sheet, score, finalize and reopen writes when audits fail', () => {
+  const sheets = completed(),
+    preview = service.preview(1, courseId),
+    sheet = sheets[0]!
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_grade_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() =>
+    service.save(1, {
+      id: sheet.id,
+      expectedUpdatedAt: sheet.updatedAt,
+      entries: sheet.entries.map((e) => ({ studentId: e.studentId, score: '1' })),
+    }),
+  ).toThrow()
+  expect(service.get(1, sheet.id)).toEqual(sheet)
+  expect(() =>
+    service.cancel(1, { id: sheet.id, expectedUpdatedAt: sheet.updatedAt, reason: 'rollback' }),
+  ).toThrow()
+  expect(service.get(1, sheet.id)).toEqual(sheet)
+  const other = academics.list(1, 'course', query).items[1]!,
+    definition = service.book(1, other.id).assessments[0]!
+  expect(() => service.create(1, { assessmentId: definition.id, rosterDate })).toThrow()
+  expect(service.book(1, other.id).sheets).toHaveLength(0)
+  expect(() => service.finalize(1, { courseId, fingerprint: preview.fingerprint })).toThrow()
+  expect(service.book(1, courseId).revisions).toHaveLength(0)
+  connection.sqlite.exec('DROP TRIGGER reject_grade_audit')
+  const id = service.finalize(1, { courseId, fingerprint: preview.fingerprint })
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_grade_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => service.reopen(1, { id, reason: 'แก้ไข' })).toThrow()
+  expect(service.book(1, courseId).revisions[0]!.reopenedAt).toBeNull()
+})
+it('seeds scored sheets and a finalized result atomically through services', () => {
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_grade_seed BEFORE INSERT ON audit_log WHEN NEW.action='grade.finalize' BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => connection.db.transaction(() => seedScores(academics, service, 1))).toThrow()
+  expect(service.book(1, courseId).sheets).toHaveLength(0)
+  connection.sqlite.exec('DROP TRIGGER reject_grade_seed')
+  expect(connection.db.transaction(() => seedScores(academics, service, 1))).toEqual({
+    sheets: 45,
+    finalized: 1,
+  })
+  expect(service.book(1, courseId).revisions).toHaveLength(1)
+  expect(connection.sqlite.pragma('foreign_key_check')).toEqual([])
+  expect(connection.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
+})
+it('rounds half-up, scales course points and assigns grade boundaries including 100', () => {
+  expect(
+    calculateGrade([{ score: '2.01', maxScore: '200', weight: '100' }], '50', defaultGradeRanges),
+  ).toMatchObject({ percentage: '1.01', coursePoints: '0.51' })
+  expect(
+    calculateGrade([{ score: '80', maxScore: '100', weight: '100' }], '200', defaultGradeRanges),
+  ).toMatchObject({ grade: 'A', coursePoints: '160.00' })
+  expect(
+    calculateGrade([{ score: '100', maxScore: '100', weight: '100' }], '100', defaultGradeRanges)
+      .grade,
+  ).toBe('A')
+  expect(() =>
+    calculateGrade([{ score: '10', maxScore: '100', weight: '99' }], '100', defaultGradeRanges),
+  ).toThrow('100%')
+  expect(() =>
+    calculateGrade(
+      [{ score: '10', maxScore: '100', weight: '100' }],
+      '100',
+      defaultGradeRanges.slice(1),
+    ),
+  ).toThrow('เกณฑ์เกรด')
+})

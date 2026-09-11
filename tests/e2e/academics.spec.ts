@@ -1,10 +1,12 @@
+import { gradesFlow, openGrades, assertGradeRevisions } from './grades-flow'
 import { test, expect, _electron as electron } from '@playwright/test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 
-test('manages academics, attendance and weighted assessments through desktop forms', async () => {
+test('manages academics, attendance, assessments and finalized grades through desktop forms', async () => {
+  test.setTimeout(60000)
   const folder = mkdtempSync(join(tmpdir(), 'school-academic-ui-'))
   let app = await electron.launch({
     args: ['.'],
@@ -325,6 +327,19 @@ test('manages academics, attendance and weighted assessments through desktop for
       .selectOption({ label: 'MATH-2569-P1 คณิตศาสตร์ ป.1/1 2569 ภาคเรียนที่ 1' })
     await expect(page.getByText('น้ำหนักรวม 60.00 / 100%', { exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/assessments.png' })
+    await gradesFlow(page)
+    await app.close()
+    app = await electron.launch({
+      args: ['.'],
+      env: { ...process.env, SCHOOL_TEST_USER_DATA: folder },
+    })
+    page = await app.firstWindow()
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.getByLabel('ชื่อผู้ใช้').fill('teacher.ui')
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill('teacher UI secure password')
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()
+    await openGrades(page)
+    await assertGradeRevisions(page)
     expect(errors).toEqual([])
   } finally {
     await app.close()

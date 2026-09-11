@@ -93,7 +93,9 @@
 <div class="page-header">
   <div>
     <h1>รายการประเมิน <span class="muted">{total}</span></h1>
-    <p class="muted">กำหนดคะแนนเต็มและน้ำหนักรายวิชา · การกรอกคะแนนและสรุปผลยังไม่เปิดใช้งาน</p>
+    <p class="muted">
+      กำหนดคะแนนเต็มและน้ำหนักรายวิชา · กรอกคะแนนและสรุปผลได้ในเมนูคะแนนและผลการเรียน
+    </p>
   </div>
   {#if canEdit}<Button
       disabled={!courseId || loading}

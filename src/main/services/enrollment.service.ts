@@ -1,3 +1,4 @@
+import { ScoresRepository } from '../repositories/scores.repository'
 import { AttendanceRepository } from '../repositories/attendance.repository'
 import { randomUUID } from 'node:crypto'
 import type { SchoolDatabase } from '../database/database'
@@ -59,6 +60,10 @@ export class EnrollmentService {
           !new AttendanceRepository(db).hasRoomSessions(input.classroomId, input.startDate),
           'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนลงทะเบียนย้อนหลัง',
         )
+        assertRule(
+          !new ScoresRepository(db).hasRoomSheets(input.classroomId, input.startDate),
+          'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนเปลี่ยนประวัติย้อนหลัง',
+        )
         const r = new EnrollmentRepository(db)
         assertRule(
           !r.forStudent(input.studentId).some((row) => row.academicYearId === input.academicYearId),
@@ -94,6 +99,12 @@ export class EnrollmentService {
             !attendance.hasRoomSessions(input.classroomId, input.startDate),
           'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนย้ายย้อนหลัง',
         )
+        const scores = new ScoresRepository(db)
+        assertRule(
+          !scores.hasRoomSheets(history.classroomId, input.startDate) &&
+            !scores.hasRoomSheets(input.classroomId, input.startDate),
+          'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนเปลี่ยนประวัติย้อนหลัง',
+        )
         r.closeHistory(history.id, input.startDate, now)
         r.addHistory(randomUUID(), record.id, input.classroomId, input.startDate, input.reason, now)
         r.update(record.id, now)
@@ -121,6 +132,10 @@ export class EnrollmentService {
         assertRule(
           !new AttendanceRepository(db).hasRoomSessions(history.classroomId, input.endDate),
           'มีคาบเช็กชื่อแล้ว กรุณายกเลิกคาบที่ได้รับผลกระทบก่อนสิ้นสุดย้อนหลัง',
+        )
+        assertRule(
+          !new ScoresRepository(db).hasRoomSheets(history.classroomId, input.endDate),
+          'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนที่ได้รับผลกระทบก่อนเปลี่ยนประวัติย้อนหลัง',
         )
         r.closeHistory(history.id, input.endDate, now)
         r.update(record.id, now, {

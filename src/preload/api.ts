@@ -3,6 +3,17 @@ import type { SchoolApi } from '../shared/types/api'
 
 // Each exposed function has a fixed channel; renderer never chooses an IPC channel.
 export const schoolApi: SchoolApi = {
+  scores: {
+    book: (id) => ipcRenderer.invoke('scores:book', { id }),
+    get: (id) => ipcRenderer.invoke('scores:get', { id }),
+    create: (data) => ipcRenderer.invoke('scores:create', data),
+    save: (data) => ipcRenderer.invoke('scores:save', data),
+    cancel: (data) => ipcRenderer.invoke('scores:cancel', data),
+    preview: (id) => ipcRenderer.invoke('grade:preview', { id }),
+    finalize: (data) => ipcRenderer.invoke('grade:finalize', data),
+    revision: (id) => ipcRenderer.invoke('grade:revision', { id }),
+    reopen: (data) => ipcRenderer.invoke('grade:reopen', data),
+  },
   assessments: {
     findAll: (data) => ipcRenderer.invoke('assessment:list', data),
     findById: (id) => ipcRenderer.invoke('assessment:get', { id }),

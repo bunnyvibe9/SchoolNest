@@ -1,3 +1,4 @@
+import { ScoresRepository } from '../repositories/scores.repository'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { SchoolDatabase } from '../database/database'
@@ -34,7 +35,7 @@ export class AssessmentService {
     private readonly db: SchoolDatabase,
     private readonly auth: AuthService,
   ) {}
-  private scope(senderId: number, permission: 'grade.read' | 'grade.manage') {
+  scope(senderId: number, permission: 'grade.read' | 'grade.manage') {
     const { user, scopes } = this.auth.authorize(senderId, permission, ['school', 'assigned'])
     if (scopes.includes('school')) return { user, employeeId: undefined }
     const employeeId = new ProfileRepository(this.db).employeeId(user.id),
@@ -85,6 +86,16 @@ export class AssessmentService {
           previous = input.id ? r.find(input.id) : undefined
         if (input.id && (!previous || previous.courseId !== input.courseId))
           throw new AppError('NOT_FOUND', 'ไม่พบรายการประเมินในรายวิชานี้')
+        const scores = new ScoresRepository(db)
+        assertRule(
+          !scores.current(input.courseId),
+          'ต้องเปิดแก้ไขผลการเรียนก่อนเปลี่ยนรายการประเมิน',
+        )
+        if (previous && scores.activeSheet(previous.id))
+          assertRule(
+            Number(input.maxScore) === previous.maxScore,
+            'มีใบคะแนนแล้ว กรุณายกเลิกใบคะแนนก่อนเปลี่ยนคะแนนเต็ม',
+          )
         if (previous)
           assertRule(
             previous.updatedAt === input.expectedUpdatedAt,

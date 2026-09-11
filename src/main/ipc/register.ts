@@ -1,3 +1,5 @@
+import { registerScoresIpc } from './scores.ipc'
+import type { ScoresService } from '../services/scores.service'
 import { registerAssessmentIpc } from './assessment.ipc'
 import type { AssessmentService } from '../services/assessment.service'
 import { registerAttendanceIpc } from './attendance.ipc'
@@ -57,6 +59,7 @@ export function registerIpc(
     timetable: TimetableService
     attendance: AttendanceService
     assessments: AssessmentService
+    scores: ScoresService
   },
   log: (event: string, error?: unknown) => void,
 ) {
@@ -95,6 +98,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerScoresIpc(handle, services.scores)
   registerAssessmentIpc(handle, services.assessments)
   registerAttendanceIpc(handle, services.attendance)
   registerTimetableIpc(handle, services.timetable)

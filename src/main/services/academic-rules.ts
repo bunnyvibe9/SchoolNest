@@ -1,3 +1,4 @@
+import { ScoresRepository } from '../repositories/scores.repository'
 import { TimetableRepository } from '../repositories/timetable.repository'
 import { AppError } from '../utils/errors'
 import { EnrollmentRepository } from '../repositories/enrollment.repository'
@@ -71,11 +72,15 @@ export function saveCalendar(
         r.term(id)?.academicYearId === term.academicYearId,
         'ไม่สามารถย้ายภาคเรียนไปปีการศึกษาอื่น',
       )
-    if (exists && new TimetableRepository(context.db).forSemester(id).length) {
+    if (
+      exists &&
+      (new TimetableRepository(context.db).forSemester(id).length ||
+        new ScoresRepository(context.db).hasSemesterSheets(id))
+    ) {
       const previous = r.term(id)!
       assertRule(
         previous.startDate === term.startDate && previous.endDate === term.endDate,
-        'ไม่สามารถเปลี่ยนช่วงภาคเรียนที่มีตารางเรียนแล้ว',
+        'ไม่สามารถเปลี่ยนช่วงภาคเรียนที่มีตารางเรียนหรือใบคะแนนแล้ว',
       )
     }
     const siblings = r.terms(term.academicYearId).filter((row) => row.id !== id)
