@@ -16,6 +16,7 @@ import { UserService } from '../src/main/services/user.service'
 import { RoleService } from '../src/main/services/role.service'
 import { seedAcademics } from '../scripts/seed-academics'
 import { seedStudents } from '../scripts/seed-students'
+import { GradingService } from '../src/main/services/grading.service'
 import { seedScores } from '../scripts/seed-scores'
 import { seedAssessments } from '../scripts/seed-assessments'
 import { calculateGrade } from '../src/main/services/grade-calculation'
@@ -306,6 +307,34 @@ it('rolls back sheet, score, finalize and reopen writes when audits fail', () =>
   )
   expect(() => service.reopen(1, { id, reason: 'แก้ไข' })).toThrow()
   expect(service.book(1, courseId).revisions[0]!.reopenedAt).toBeNull()
+})
+it('locks shared grading schemes until reopening and invalidates previews after range edits', () => {
+  const grading = new GradingService(connection.db, auth),
+    offering = academics.get(1, 'course', { id: courseId })
+  if (offering.kind !== 'course') throw Error('course')
+  const scheme = grading.get(1, offering.data.gradingSchemeId),
+    input = {
+      id: scheme.id,
+      expectedUpdatedAt: scheme.updatedAt,
+      name: scheme.name,
+      description: scheme.description,
+      active: scheme.active,
+      ranges: scheme.ranges,
+    }
+  expect(() => grading.save(1, { ...input, active: false })).toThrow('ปิดรายวิชา')
+  completed()
+  const preview = service.preview(1, courseId),
+    revision = service.finalize(1, { courseId, fingerprint: preview.fingerprint })
+  expect(grading.get(1, scheme.id).locked).toBe(true)
+  expect(() => grading.save(1, input)).toThrow('สรุปแล้ว')
+  service.reopen(1, { id: revision, reason: 'เปลี่ยนเกณฑ์' })
+  const before = service.preview(1, courseId)
+  grading.save(1, { ...input, ranges: scheme.ranges.map((row) => ({ ...row, gradePoint: '0' })) })
+  expect(() => service.finalize(1, { courseId, fingerprint: before.fingerprint })).toThrow(
+    'ข้อมูลถูกเปลี่ยน',
+  )
+  expect(service.revision(1, revision)).toEqual(preview.snapshot)
+  expect(service.preview(1, courseId).snapshot.results[1]!.gradePoint).toBe('0.00')
 })
 it('seeds scored sheets and a finalized result atomically through services', () => {
   connection.sqlite.exec(

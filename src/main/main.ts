@@ -1,3 +1,4 @@
+import { GradingService } from './services/grading.service'
 import { ScoresService } from './services/scores.service'
 import { AssessmentService } from './services/assessment.service'
 import { AttendanceService } from './services/attendance.service'
@@ -60,6 +61,7 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          grading: new GradingService(database.db, auth),
           scores: new ScoresService(database.db, auth),
           assessments: new AssessmentService(database.db, auth),
           attendance: new AttendanceService(database.db, auth),

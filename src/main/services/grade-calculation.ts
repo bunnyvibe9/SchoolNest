@@ -1,3 +1,4 @@
+import { completeGradeRanges } from '../../shared/schemas/grading'
 import { Decimal } from 'decimal.js'
 import { assertRule } from './academic-rules'
 import type { GradeSnapshot } from '../../shared/schemas/scores'
@@ -14,16 +15,7 @@ export function calculateGrade(
   )
   const sorted = [...ranges].sort((a, b) => a.minScore - b.minScore)
   assertRule(
-    sorted.length > 0 &&
-      sorted[0]!.minScore === 0 &&
-      sorted.at(-1)!.maxScore === 100 &&
-      sorted.every(
-        (row, i) =>
-          Number.isFinite(row.gradePoint) &&
-          row.gradePoint >= 0 &&
-          row.minScore < row.maxScore &&
-          (i === 0 || sorted[i - 1]!.maxScore === row.minScore),
-      ),
+    completeGradeRanges(sorted),
     'เกณฑ์เกรดต้องครอบคลุม 0–100 โดยไม่มีช่องว่างหรือช่วงทับซ้อน',
   )
   for (const row of components)

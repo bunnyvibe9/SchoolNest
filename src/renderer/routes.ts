@@ -74,6 +74,13 @@ export const routes = [
     load: () => import('./pages/AcademicRecords.svelte'),
   },
   {
+    path: '/grading-schemes',
+    label: 'เกณฑ์การให้เกรด',
+    permission: 'academic.manage',
+    manage: 'academic.manage',
+    load: () => import('./pages/GradingSchemes.svelte'),
+  },
+  {
     path: '/grades',
     label: 'คะแนนและผลการเรียน',
     permission: 'grade.read',

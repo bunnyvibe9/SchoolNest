@@ -1,4 +1,10 @@
 import type {
+  GradingDetails,
+  GradingItem,
+  GradingListInput,
+  GradingSaveInput,
+} from '../schemas/grading'
+import type {
   GradeBook,
   GradePreview,
   GradeSnapshot,
@@ -72,6 +78,11 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  grading: {
+    list(input: GradingListInput): Promise<AppResult<{ items: GradingItem[]; total: number }>>
+    get(id: string): Promise<AppResult<GradingDetails>>
+    save(input: GradingSaveInput): Promise<AppResult<GradingDetails>>
+  }
   scores: {
     book(courseId: string): Promise<AppResult<GradeBook>>
     get(id: string): Promise<AppResult<ScoreSheetDetails>>
