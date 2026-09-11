@@ -1,11 +1,23 @@
 import { z } from 'zod'
+import { timetableDataSchema } from './timetable'
 import { listSchema } from './user'
 export const attendanceStatusSchema = z.enum(['present', 'absent', 'late', 'excused'])
 export const attendanceListSchema = listSchema.extend({
   date: z.iso.date().optional(),
   status: z.enum(['draft', 'saved', 'cancelled']).optional(),
 })
-export const attendanceCreateSchema = z.strictObject({ timetableId: z.uuid(), date: z.iso.date() })
+export const attendanceCreateSchema = z.union([
+  z.strictObject({ timetableId: z.uuid(), date: z.iso.date() }),
+  z
+    .strictObject({
+      courseId: z.uuid(),
+      date: z.iso.date(),
+      startTime: timetableDataSchema.shape.startTime,
+      endTime: timetableDataSchema.shape.endTime,
+      creationNote: z.string().trim().min(1).max(1000),
+    })
+    .refine((v) => v.startTime < v.endTime, 'เวลาเริ่มต้องก่อนเวลาสิ้นสุด'),
+])
 const version = { id: z.uuid(), expectedUpdatedAt: z.iso.datetime() }
 export const attendanceSaveSchema = z
   .strictObject({
@@ -36,7 +48,8 @@ export type AttendanceSaveInput = z.infer<typeof attendanceSaveSchema>
 export type AttendanceTransitionInput = z.infer<typeof attendanceTransitionSchema>
 export interface AttendanceSummary {
   id: string
-  timetableId: string
+  timetableId: string | null
+  creationNote: string
   courseId: string
   date: string
   startTime: string

@@ -8,6 +8,9 @@ import {
   attendanceTransitionSchema,
 } from '../../shared/schemas/attendance'
 export function registerAttendanceIpc(handle: IpcRegistrar, service: AttendanceService) {
+  handle('attendance:courses', attendanceListSchema, (input, sender) =>
+    service.courses(sender, input),
+  )
   handle('attendance:list', attendanceListSchema, (input, sender) => service.list(sender, input))
   handle('attendance:slots', attendanceListSchema, (input, sender) => service.slots(sender, input))
   handle('attendance:get', academicIdSchema, ({ id }, sender) => service.get(sender, id))

@@ -8,9 +8,8 @@ export const attendanceSession = sqliteTable(
   'attendance_session',
   {
     id: text('id').primaryKey(),
-    timetableId: text('timetable_id')
-      .notNull()
-      .references(() => timetable.id, { onDelete: 'restrict' }),
+    creationNote: text('creation_note').notNull().default(''),
+    timetableId: text('timetable_id').references(() => timetable.id, { onDelete: 'restrict' }),
     courseId: text('course_id')
       .notNull()
       .references(() => course.id, { onDelete: 'restrict' }),

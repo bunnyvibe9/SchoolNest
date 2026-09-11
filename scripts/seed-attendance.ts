@@ -40,5 +40,32 @@ export function seedAttendance(
     })
     count++
   }
+  const extra = attendance.courses(senderId, { page: 1, pageSize: 1, search: '' }).items[0]
+  if (extra) {
+    const course = academics.get(senderId, 'course', { id: extra.id })
+    if (course.kind !== 'course') throw Error('course')
+    const term = academics.get(senderId, 'semester', { id: course.data.semesterId })
+    if (term.kind !== 'semester') throw Error('semester')
+    if (term.data.startDate <= schoolDate()) {
+      const record = attendance.create(senderId, {
+        courseId: extra.id,
+        date: term.data.startDate,
+        startTime: '15:00',
+        endTime: '16:00',
+        creationNote: 'คาบเสริมนอกตาราง (สาธิต)',
+      })
+      attendance.save(senderId, {
+        id: record.id,
+        expectedUpdatedAt: record.updatedAt,
+        complete: true,
+        entries: record.entries.map((e) => ({
+          studentId: e.studentId,
+          status: 'present',
+          note: '',
+        })),
+      })
+      count++
+    }
+  }
   return count
 }

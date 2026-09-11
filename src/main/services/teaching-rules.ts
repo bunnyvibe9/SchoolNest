@@ -1,3 +1,4 @@
+import { AttendanceRepository } from '../repositories/attendance.repository'
 import { ScoresRepository } from '../repositories/scores.repository'
 import { AssessmentRepository } from '../repositories/assessment.repository'
 import type { SaveAcademicInput } from '../../shared/schemas/academic'
@@ -66,13 +67,17 @@ export function saveTeaching(
         !assessments.activeWeights(id).length || !!new ScoresRepository(db).current(id),
         'กรุณาปิดรายการประเมินของรายวิชานี้ก่อน',
       )
-    if (slots.length || assessments.hasCourse(id)) {
+    if (
+      slots.length ||
+      assessments.hasCourse(id) ||
+      new AttendanceRepository(db).hasContextSessions(id, 'course')
+    ) {
       const previous = r.course(id)!
       assertRule(
         previous.semesterId === data.semesterId &&
           previous.classroomId === data.classroomId &&
           previous.subjectId === data.subjectId,
-        'ไม่สามารถเปลี่ยนภาคเรียน ห้อง หรือวิชาของรายวิชาที่มีตารางเรียนหรือรายการประเมิน',
+        'ไม่สามารถเปลี่ยนภาคเรียน ห้อง หรือวิชาของรายวิชาที่มีตารางเรียน รายการประเมิน หรือประวัติเช็กชื่อ',
       )
       if (!data.active)
         assertRule(!slots.some((slot) => slot.active), 'กรุณาปิดตารางเรียนของรายวิชานี้ก่อน')

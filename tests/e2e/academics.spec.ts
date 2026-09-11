@@ -328,6 +328,24 @@ test('manages academics, attendance, assessments and finalized grades through de
     await expect(page.getByText('น้ำหนักรวม 60.00 / 100%', { exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/assessments.png' })
     await gradesFlow(page)
+    await page.getByRole('link', { name: 'การเข้าเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'สร้างคาบเช็กชื่อ', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.getByRole('checkbox', { name: 'คาบนอกตารางเรียน', exact: true }).check()
+    await dialog.getByRole('combobox', { name: 'รายวิชา', exact: false }).selectOption({ index: 1 })
+    await dialog.getByLabel('วันที่เช็กชื่อ').fill('2026-06-07')
+    await dialog.getByLabel('เวลาเริ่ม').fill('13:00')
+    await dialog.getByLabel('เวลาสิ้นสุด').fill('14:00')
+    await dialog.getByLabel('เหตุผลคาบนอกตาราง').fill('สอนชดเชยวันอาทิตย์')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.screenshot({ path: 'test-results/attendance-adhoc-create.png' })
+    await dialog.getByRole('button', { name: 'สร้างคาบเช็กชื่อ', exact: true }).click()
+    await expect(
+      page.getByText('เหตุผลคาบนอกตาราง: สอนชดเชยวันอาทิตย์', { exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'ระบุช่องว่างเป็นมาเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toHaveCount(0)
     await app.close()
     app = await electron.launch({
       args: ['.'],
@@ -340,6 +358,15 @@ test('manages academics, attendance, assessments and finalized grades through de
     await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()
     await openGrades(page)
     await assertGradeRevisions(page)
+    await page.getByRole('link', { name: 'การเข้าเรียน', exact: true }).click()
+    await page.getByRole('button', { name: 'เปิดคาบ 2026-06-07 13:00', exact: true }).click()
+    await expect(
+      page.getByText('เหตุผลคาบนอกตาราง: สอนชดเชยวันอาทิตย์', { exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'มาเรียน', exact: true })).toHaveCount(2)
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.screenshot({ path: 'test-results/attendance-adhoc-dark.png' })
     expect(errors).toEqual([])
   } finally {
     await app.close()

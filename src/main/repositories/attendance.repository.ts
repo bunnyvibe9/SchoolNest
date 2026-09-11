@@ -86,6 +86,53 @@ export class AttendanceRepository {
       pageSize: input.pageSize,
     }
   }
+  courses(schoolId: string, input: AttendanceListInput, employeeId?: string) {
+    const where = and(
+      eq(course.schoolId, schoolId),
+      attendanceScope(course.id, employeeId),
+      eq(course.active, true),
+      eq(classroom.active, true),
+      eq(semester.active, true),
+      eq(academicYear.active, true),
+      search([course.code, subject.nameTh, classroom.name], input.search),
+    )
+    const base = this.db
+      .select({
+        id: course.id,
+        label: sql<string>`${course.code} || ' · ' || ${subject.nameTh} || ' · ' || ${classroom.name} || ' · ' || ${academicYear.name} || ' / ' || ${semester.name}`,
+      })
+      .from(course)
+      .innerJoin(classroom, eq(classroom.id, course.classroomId))
+      .innerJoin(semester, eq(semester.id, course.semesterId))
+      .innerJoin(academicYear, eq(academicYear.id, semester.academicYearId))
+      .innerJoin(subject, eq(subject.id, course.subjectId))
+      .where(where)
+    return {
+      items: base
+        .orderBy(course.code, course.id)
+        .limit(input.pageSize)
+        .offset((input.page - 1) * input.pageSize)
+        .all(),
+      total: this.db
+        .select({ n: count() })
+        .from(course)
+        .innerJoin(classroom, eq(classroom.id, course.classroomId))
+        .innerJoin(semester, eq(semester.id, course.semesterId))
+        .innerJoin(academicYear, eq(academicYear.id, semester.academicYearId))
+        .innerJoin(subject, eq(subject.id, course.subjectId))
+        .where(where)
+        .get()!.n,
+    }
+  }
+  hasContextSessions(id: string, kind: 'course' | 'semester') {
+    return !!this.db
+      .select({ id: attendanceSession.id })
+      .from(attendanceSession)
+      .innerJoin(course, eq(course.id, attendanceSession.courseId))
+      .where(eq(kind === 'course' ? course.id : course.semesterId, id))
+      .limit(1)
+      .get()
+  }
   accessibleCourse(schoolId: string, id: string, employeeId?: string) {
     return this.db
       .select()

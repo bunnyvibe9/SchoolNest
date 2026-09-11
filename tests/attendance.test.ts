@@ -1,3 +1,4 @@
+import { timetable } from '../src/main/database/schema/timetable'
 import { seedAttendance } from '../scripts/seed-attendance'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -240,7 +241,27 @@ it('scopes reads, slot selection and writes to course teachers or the homeroom t
       reason: 'ไม่ใช่งานของฉัน',
     }),
   ).toThrow('ไม่พบคาบเรียน')
+  expect(() =>
+    service.create(2, {
+      courseId: foreignSlot.courseId,
+      date: '2026-06-07',
+      startTime: '13:00',
+      endTime: '14:00',
+      creationNote: 'denied',
+    }),
+  ).toThrow('ไม่พบรายวิชา')
+  expect(service.courses(2, query).items.some((c) => c.id === foreignSlot.courseId)).toBe(false)
+  expect(
+    service.create(2, {
+      courseId: slot.courseId,
+      date: '2026-06-07',
+      startTime: '13:00',
+      endTime: '14:00',
+      creationNote: 'ชดเชย',
+    }).timetableId,
+  ).toBeNull()
   expect(() => service.list(99, query)).toThrow()
+  expect(() => service.courses(99, query)).toThrow()
 })
 it('rolls back snapshots, marks and transitions when audit insertion fails', () => {
   const session = service.create(1, { timetableId: slot.id, date })
@@ -248,6 +269,15 @@ it('rolls back snapshots, marks and transitions when audit insertion fails', () 
     "CREATE TRIGGER reject_attendance_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
   )
   expect(() => service.create(1, { timetableId: slot.id, date: '2026-06-08' })).toThrow()
+  expect(() =>
+    service.create(1, {
+      courseId: slot.courseId,
+      date: '2026-06-07',
+      startTime: '13:00',
+      endTime: '14:00',
+      creationNote: 'rollback',
+    }),
+  ).toThrow()
   expect(() =>
     service.save(1, {
       id: session.id,
@@ -272,7 +302,8 @@ it('rolls back snapshots, marks and transitions when audit insertion fails', () 
 })
 
 it('seeds saved and unmarked draft attendance using validated services', () => {
-  expect(seedAttendance(academics, timetables, service, 1)).toBe(15)
+  expect(seedAttendance(academics, timetables, service, 1)).toBe(16)
+  expect(service.list(1, query).items.filter((row) => row.timetableId === null)).toHaveLength(1)
   expect(service.list(1, { ...query, status: 'draft' }).total).toBe(4)
   const saved = service.list(1, { ...query, status: 'saved' }).items[0]!
   expect(service.get(1, saved.id).entries.every((e) => e.status !== null)).toBe(true)
@@ -300,4 +331,104 @@ it('requires cancellation before adding a backdated student, then creates a repl
   const replacement = service.create(1, { timetableId: slot.id, date })
   expect(replacement.entries).toHaveLength(11)
   expect(service.get(1, original.id).entries).toEqual(original.entries)
+})
+it('records off-timetable attendance without weakening overlaps, roster history or academic context', () => {
+  connection.db.delete(timetable).run()
+  const input = {
+      courseId: slot.courseId,
+      date: '2026-06-07',
+      startTime: '13:00',
+      endTime: '14:00',
+      creationNote: 'ชดเชยนอกตาราง',
+    },
+    session = service.create(1, input)
+  expect(session.timetableId).toBeNull()
+  expect(session.creationNote).toBe(input.creationNote)
+  expect(session.entries).toHaveLength(10)
+  expect(() => service.create(1, { ...input, startTime: '13:30', endTime: '14:30' })).toThrow(
+    'ช่วงเวลานี้',
+  )
+  expect(service.create(1, { ...input, startTime: '14:00', endTime: '15:00' }).id).not.toBe(
+    session.id,
+  )
+  const offering = academics.get(1, 'course', { id: slot.courseId })
+  if (offering.kind !== 'course') throw Error('course')
+  const otherRoom = academics
+    .list(1, 'classroom', query)
+    .items.find((r) => r.id !== offering.data.classroomId)!
+  expect(() =>
+    academics.save(1, {
+      kind: 'course',
+      id: offering.id,
+      expectedUpdatedAt: offering.updatedAt,
+      data: { ...offering.data, classroomId: otherRoom.id },
+    }),
+  ).toThrow('ประวัติเช็กชื่อ')
+  const term = academics.get(1, 'semester', { id: offering.data.semesterId })
+  if (term.kind !== 'semester') throw Error('term')
+  expect(() =>
+    academics.save(1, {
+      kind: 'semester',
+      id: term.id,
+      expectedUpdatedAt: term.updatedAt,
+      data: { ...term.data, endDate: '2026-10-30' },
+    }),
+  ).toThrow('ประวัติเช็กชื่อ')
+  const enrolled = students.get(1, session.entries[0]!.studentId).enrollments[0]!
+  expect(() =>
+    enrollments.end(1, {
+      id: enrolled.id,
+      expectedUpdatedAt: enrolled.updatedAt,
+      endDate: input.date,
+      status: 'withdrawn',
+      reason: 'backdate',
+    }),
+  ).toThrow('คาบเช็กชื่อ')
+  const saved = service.save(1, {
+    id: session.id,
+    expectedUpdatedAt: session.updatedAt,
+    complete: true,
+    entries: session.entries.map((e) => ({ studentId: e.studentId, status: 'present', note: '' })),
+  })
+  const cancelled = service.transition(1, {
+    id: saved.id,
+    expectedUpdatedAt: saved.updatedAt,
+    action: 'cancel',
+    reason: 'ผิดเวลา',
+  })
+  expect(cancelled.creationNote).toBe(input.creationNote)
+  expect(cancelled.entries).toEqual(saved.entries)
+  expect(service.create(1, input).id).not.toBe(session.id)
+})
+it('validates ad-hoc attendance dates, times, creation reasons and scoped course IDs', () => {
+  const input = {
+    courseId: slot.courseId,
+    date: '2026-06-07',
+    startTime: '13:00',
+    endTime: '14:00',
+    creationNote: 'ชดเชย',
+  }
+  for (const change of [
+    { date: '2026-06-16' },
+    { date: '2026-04-30' },
+    { startTime: '24:00' },
+    { endTime: '13:00' },
+    { creationNote: ' ' },
+    { courseId: randomUUID() },
+  ])
+    expect(() => service.create(1, { ...input, ...change })).toThrow()
+  expect(() => service.create(99, input)).toThrow()
+  expect(() => service.create(1, { ...input, timetableId: slot.id })).toThrow()
+  expect(service.list(1, query).total).toBe(0)
+  const regular = service.create(1, { timetableId: slot.id, date })
+  const overlap = { ...input, date, startTime: slot.startTime, endTime: slot.endTime }
+  expect(() => service.create(1, overlap)).toThrow('ช่วงเวลานี้')
+  service.transition(1, {
+    id: regular.id,
+    expectedUpdatedAt: regular.updatedAt,
+    action: 'cancel',
+    reason: 'replacement',
+  })
+  service.create(1, overlap)
+  expect(() => service.create(1, { timetableId: slot.id, date })).toThrow('ช่วงเวลานี้')
 })

@@ -1,3 +1,4 @@
+import { AttendanceRepository } from '../repositories/attendance.repository'
 import { ScoresRepository } from '../repositories/scores.repository'
 import { TimetableRepository } from '../repositories/timetable.repository'
 import { AppError } from '../utils/errors'
@@ -75,12 +76,13 @@ export function saveCalendar(
     if (
       exists &&
       (new TimetableRepository(context.db).forSemester(id).length ||
-        new ScoresRepository(context.db).hasSemesterSheets(id))
+        new ScoresRepository(context.db).hasSemesterSheets(id) ||
+        new AttendanceRepository(context.db).hasContextSessions(id, 'semester'))
     ) {
       const previous = r.term(id)!
       assertRule(
         previous.startDate === term.startDate && previous.endDate === term.endDate,
-        'ไม่สามารถเปลี่ยนช่วงภาคเรียนที่มีตารางเรียนหรือใบคะแนนแล้ว',
+        'ไม่สามารถเปลี่ยนช่วงภาคเรียนที่มีตารางเรียน ใบคะแนน หรือประวัติเช็กชื่อแล้ว',
       )
     }
     const siblings = r.terms(term.academicYearId).filter((row) => row.id !== id)

@@ -61,6 +61,14 @@ export class AttendanceService {
       employeeId,
     )
   }
+  courses(senderId: number, raw: AttendanceListInput) {
+    const { user, employeeId } = this.scope(senderId, 'attendance.manage')
+    return new AttendanceRepository(this.db).courses(
+      user.schoolId,
+      attendanceListSchema.parse(raw),
+      employeeId,
+    )
+  }
   get(senderId: number, id: string) {
     z.uuid().parse(id)
     const { user, employeeId } = this.scope(senderId, 'attendance.read'),
@@ -74,35 +82,41 @@ export class AttendanceService {
       (db) => {
         const r = new AttendanceRepository(db),
           a = new AcademicRepository(db),
-          slot = new TimetableRepository(db).list(
-            user.schoolId,
-            { page: 1, pageSize: 1, search: '' },
-            undefined,
-            input.timetableId,
-          ).items[0]
-        if (!slot || !r.accessibleCourse(user.schoolId, slot.courseId, employeeId))
+          slot =
+            'timetableId' in input
+              ? new TimetableRepository(db).list(
+                  user.schoolId,
+                  { page: 1, pageSize: 1, search: '' },
+                  undefined,
+                  input.timetableId,
+                ).items[0]
+              : undefined
+        if ('timetableId' in input && !slot)
           throw new AppError('NOT_FOUND', 'ไม่พบตารางเรียนที่คุณมีสิทธิ์เข้าถึง')
-        assertRule(slot.active, 'ตารางเรียนถูกปิดใช้งานแล้ว')
-        const offering = owned(a.course(slot.courseId), user.schoolId, true),
-          term = a.term(offering.semesterId)!
-        owned(a.year(term.academicYearId), user.schoolId, true)
-        owned(a.room(offering.classroomId), user.schoolId, true)
+        const courseId = 'courseId' in input ? input.courseId : slot!.courseId
+        if (!r.accessibleCourse(user.schoolId, courseId, employeeId))
+          throw new AppError(
+            'NOT_FOUND',
+            slot ? 'ไม่พบตารางเรียนที่คุณมีสิทธิ์เข้าถึง' : 'ไม่พบรายวิชาที่คุณมีสิทธิ์เข้าถึง',
+          )
+        if (slot) assertRule(slot.active, 'ตารางเรียนถูกปิดใช้งานแล้ว')
+        const offering = owned(a.course(courseId), user.schoolId, true),
+          term = a.term(offering.semesterId)!,
+          year = owned(a.year(term.academicYearId), user.schoolId, true),
+          room = owned(a.room(offering.classroomId), user.schoolId, true),
+          subject = a.subject(offering.subjectId)!,
+          startTime = 'startTime' in input ? input.startTime : slot!.startTime,
+          endTime = 'endTime' in input ? input.endTime : slot!.endTime
         assertRule(term.active, 'ภาคเรียนถูกปิดใช้งานแล้ว')
         assertRule(input.date <= schoolDate(), 'ไม่สามารถสร้างคาบเช็กชื่อล่วงหน้า')
         assertRule(
           input.date >= term.startDate &&
             input.date <= term.endDate &&
-            occursOnWeekday(input.date, input.date, slot.weekday),
-          'วันที่ต้องตรงกับวันเรียนและอยู่ในภาคเรียน',
+            (!slot || occursOnWeekday(input.date, input.date, slot.weekday)),
+          slot ? 'วันที่ต้องตรงกับวันเรียนและอยู่ในภาคเรียน' : 'วันที่ต้องอยู่ในภาคเรียน',
         )
         assertRule(
-          !r.hasRoomSessions(
-            offering.classroomId,
-            input.date,
-            input.date,
-            slot.startTime,
-            slot.endTime,
-          ),
+          !r.hasRoomSessions(offering.classroomId, input.date, input.date, startTime, endTime),
           'มีคาบเช็กชื่อของห้องเรียนในช่วงเวลานี้แล้ว',
         )
         const roster = r.roster(
@@ -120,17 +134,19 @@ export class AttendanceService {
         r.create(
           {
             id,
-            timetableId: slot.id,
-            courseId: slot.courseId,
+            timetableId: slot?.id ?? null,
+            creationNote: 'creationNote' in input ? input.creationNote : '',
+            courseId,
             date: input.date,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
+            startTime,
+            endTime,
             label: [
-              slot.courseCode,
-              slot.subjectName,
-              slot.classroomName,
-              slot.yearName,
-              slot.semesterName,
+              offering.code,
+              subject.nameTh,
+              room.name,
+              year.name,
+              term.name,
+              ...(!slot ? ['นอกตาราง'] : []),
             ].join(' · '),
             createdAt: now,
             updatedAt: now,
@@ -144,7 +160,11 @@ export class AttendanceService {
           id,
           null,
           {
-            timetableId: slot.id,
+            timetableId: slot?.id ?? null,
+            courseId,
+            startTime,
+            endTime,
+            creationNote: 'creationNote' in input ? input.creationNote : '',
             date: input.date,
             studentIds: roster.map((row) => row.studentId),
           },

@@ -149,6 +149,9 @@ export interface SchoolApi {
     save(input: AssessmentSaveInput): Promise<AppResult<AssessmentItem>>
   }
   attendance: {
+    courses(
+      input: AttendanceListInput,
+    ): Promise<AppResult<{ items: { id: string; label: string }[]; total: number }>>
     findAll(input: AttendanceListInput): Promise<AppResult<Page<AttendanceSummary>>>
     slots(input: AttendanceListInput): Promise<AppResult<Page<{ id: string; label: string }>>>
     findById(id: string): Promise<AppResult<AttendanceDetails>>
