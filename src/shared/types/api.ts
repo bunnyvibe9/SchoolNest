@@ -1,4 +1,9 @@
 import type {
+  AssessmentItem,
+  AssessmentListInput,
+  AssessmentSaveInput,
+} from '../schemas/assessment'
+import type {
   AttendanceSummary,
   AttendanceDetails,
   AttendanceListInput,
@@ -56,6 +61,13 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  assessments: {
+    findAll(
+      input: AssessmentListInput,
+    ): Promise<AppResult<Page<AssessmentItem> & { activeWeight: string }>>
+    findById(id: string): Promise<AppResult<AssessmentItem>>
+    save(input: AssessmentSaveInput): Promise<AppResult<AssessmentItem>>
+  }
   attendance: {
     findAll(input: AttendanceListInput): Promise<AppResult<Page<AttendanceSummary>>>
     slots(input: AttendanceListInput): Promise<AppResult<Page<{ id: string; label: string }>>>

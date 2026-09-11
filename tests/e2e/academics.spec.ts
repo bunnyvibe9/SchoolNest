@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 
-test('creates academics, timetables and attendance through real desktop forms', async () => {
+test('manages academics, attendance and weighted assessments through desktop forms', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-academic-ui-'))
   let app = await electron.launch({
     args: ['.'],
@@ -288,6 +288,43 @@ test('creates academics, timetables and attendance through real desktop forms', 
     await page.getByRole('button', { name: 'เปิดคาบ 2026-06-01 09:00', exact: true }).click()
     await expect(page.getByRole('cell', { name: 'ลา', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'บันทึกสมบูรณ์', exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'รายการประเมิน', exact: true }).click()
+    await page
+      .getByRole('combobox', { name: 'รายวิชา', exact: true })
+      .selectOption({ label: 'MATH-2569-P1 คณิตศาสตร์ ป.1/1 2569 ภาคเรียนที่ 1' })
+    for (const [name, weight] of [
+      ['สอบย่อย', '40'],
+      ['ปลายภาค', '60'],
+    ]) {
+      await page.getByRole('button', { name: 'เพิ่มรายการประเมิน', exact: true }).click()
+      dialog = page.getByRole('dialog')
+      await dialog.getByLabel('ชื่อรายการประเมิน').fill(name!)
+      await dialog.getByLabel('คะแนนเต็ม').fill('20')
+      await dialog.getByLabel('น้ำหนัก (%)').fill(weight!)
+      await dialog.getByRole('button', { name: 'บันทึกรายการประเมิน', exact: true }).click()
+      await expect(page.getByRole('cell', { name: name!, exact: true })).toBeVisible()
+    }
+    await expect(page.getByText('น้ำหนักรวม 100.00 / 100%', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'เพิ่มรายการประเมิน', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.getByLabel('ชื่อรายการประเมิน').fill('รายการสำรอง')
+    await dialog.getByLabel('น้ำหนัก (%)').fill('1')
+    await dialog.getByRole('button', { name: 'บันทึกรายการประเมิน', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('100%')
+    await dialog.getByRole('checkbox', { name: 'เปิดใช้งานรายการประเมิน', exact: true }).uncheck()
+    await dialog.getByRole('button', { name: 'บันทึกรายการประเมิน', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'รายการสำรอง', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'แก้ไข สอบย่อย', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    await dialog.getByRole('checkbox', { name: 'เปิดใช้งานรายการประเมิน', exact: true }).uncheck()
+    await dialog.getByRole('button', { name: 'บันทึกรายการประเมิน', exact: true }).click()
+    await expect(page.getByText('น้ำหนักรวม 60.00 / 100%', { exact: true })).toBeVisible()
+    await page.reload()
+    await page
+      .getByRole('combobox', { name: 'รายวิชา', exact: true })
+      .selectOption({ label: 'MATH-2569-P1 คณิตศาสตร์ ป.1/1 2569 ภาคเรียนที่ 1' })
+    await expect(page.getByText('น้ำหนักรวม 60.00 / 100%', { exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/assessments.png' })
     expect(errors).toEqual([])
   } finally {
     await app.close()

@@ -73,7 +73,9 @@ export class AcademicService {
           : (['employee.read'] as const)
         : lookup && ['year', 'classroom'].includes(kind)
           ? (['academic.read', 'student.update'] as const)
-          : (['academic.read'] as const)
+          : lookup && kind === 'course'
+            ? (['academic.read', 'grade.read', 'grade.manage'] as const)
+            : (['academic.read'] as const)
     const permission =
       permissions.find((code) => this.auth.canGrant(senderId, code, 'school')) ??
       permissions.find((code) => actor.permissions.includes(code))

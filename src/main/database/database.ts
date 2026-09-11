@@ -1,3 +1,4 @@
+import * as assessments from './schema/assessment'
 import * as attendance from './schema/attendance'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
@@ -35,6 +36,7 @@ export function openDatabase(filename: string, migrationsFolder: string) {
         ...students,
         ...timetables,
         ...attendance,
+        ...assessments,
       },
     })
     migrate(db, { migrationsFolder })

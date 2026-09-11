@@ -1,3 +1,4 @@
+import { AssessmentRepository } from '../repositories/assessment.repository'
 import type { SaveAcademicInput } from '../../shared/schemas/academic'
 import { TimetableRepository } from '../repositories/timetable.repository'
 import { assertTimetableAvailable } from './timetable-rules'
@@ -51,13 +52,16 @@ export function saveTeaching(
         )
     }
     const slots = new TimetableRepository(db).forCourse(id)
-    if (slots.length) {
+    const assessments = new AssessmentRepository(db)
+    if (!data.active)
+      assertRule(!assessments.activeWeights(id).length, 'กรุณาปิดรายการประเมินของรายวิชานี้ก่อน')
+    if (slots.length || assessments.hasCourse(id)) {
       const previous = r.course(id)!
       assertRule(
         previous.semesterId === data.semesterId &&
           previous.classroomId === data.classroomId &&
           previous.subjectId === data.subjectId,
-        'ไม่สามารถเปลี่ยนภาคเรียน ห้อง หรือวิชาของรายวิชาที่มีตารางเรียน',
+        'ไม่สามารถเปลี่ยนภาคเรียน ห้อง หรือวิชาของรายวิชาที่มีตารางเรียนหรือรายการประเมิน',
       )
       if (!data.active)
         assertRule(!slots.some((slot) => slot.active), 'กรุณาปิดตารางเรียนของรายวิชานี้ก่อน')

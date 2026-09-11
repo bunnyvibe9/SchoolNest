@@ -74,6 +74,13 @@ export const routes = [
     load: () => import('./pages/AcademicRecords.svelte'),
   },
   {
+    path: '/assessments',
+    label: 'รายการประเมิน',
+    permission: 'grade.read',
+    manage: 'grade.manage',
+    load: () => import('./pages/Assessments.svelte'),
+  },
+  {
     path: '/attendance',
     label: 'การเข้าเรียน',
     permission: 'attendance.read',
