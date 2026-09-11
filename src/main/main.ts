@@ -1,3 +1,4 @@
+import { PaymentService } from './services/payment.service'
 import { BillingService } from './services/billing.service'
 import { GradingService } from './services/grading.service'
 import { ScoresService } from './services/scores.service'
@@ -62,6 +63,7 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          payments: new PaymentService(database.db, auth),
           billing: new BillingService(database.db, auth),
           grading: new GradingService(database.db, auth),
           scores: new ScoresService(database.db, auth),

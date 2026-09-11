@@ -43,6 +43,7 @@ export const invoiceIssueSchema = invoiceDraftSchema.safeExtend({
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 })
 export const invoiceListSchema = listSchema.extend({
+  outstanding: z.boolean().optional(),
   status: z.enum(['issued', 'cancelled']).optional(),
   studentId: z.uuid().optional(),
 })
@@ -93,6 +94,8 @@ export interface InvoicePreview {
   fingerprint: string
 }
 export interface InvoiceSummary {
+  paid: string
+  balance: string
   id: string
   number: string
   studentId: string
@@ -105,6 +108,8 @@ export interface InvoiceSummary {
   updatedAt: string
 }
 export interface InvoiceDetails extends InvoiceSnapshot {
+  paid: string
+  balance: string
   id: string
   number: string
   status: 'issued' | 'cancelled'

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { SchoolDatabase } from '../database/database'
 import type { AuthService } from './auth.service'
-import { BillingRepository } from '../repositories/billing.repository'
+import { BillingRepository, invoiceBalance } from '../repositories/billing.repository'
 import { AuditRepository } from '../repositories/audit.repository'
 import { AppError } from '../utils/errors'
 import { assertRule } from './academic-rules'
@@ -102,6 +102,7 @@ export class BillingService {
       subtotal: row.subtotal.toFixed(2),
       discount: row.discount.toFixed(2),
       total: row.total.toFixed(2),
+      ...invoiceBalance(row.total, row.paidCents, row.status),
       items: r.items(id),
       status: row.status,
       reason: row.reason,
@@ -203,7 +204,7 @@ export class BillingService {
           'ข้อมูลถูกเปลี่ยนแล้ว กรุณาโหลดใหม่',
         )
         const now = new Date(Math.max(Date.now(), Date.parse(previous.updatedAt) + 1)).toISOString()
-        // ponytail: no payments yet; add an active-allocation guard here with the payment module.
+        assertRule(previous.paid === '0.00', 'กรุณายกเลิกการรับชำระที่จัดสรรให้ใบแจ้งหนี้นี้ก่อน')
         r.cancel(input.id, input.reason, now)
         new AuditRepository(db).append(
           user.id,

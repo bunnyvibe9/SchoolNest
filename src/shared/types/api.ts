@@ -1,4 +1,11 @@
 import type {
+  PaymentDetails,
+  PaymentSummary,
+  PaymentCreateInput,
+  PaymentListInput,
+  PaymentCancelInput,
+} from '../schemas/payment'
+import type {
   FeeItem,
   FeeListInput,
   FeeSaveInput,
@@ -90,6 +97,12 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  payments: {
+    list(input: PaymentListInput): Promise<AppResult<{ items: PaymentSummary[]; total: number }>>
+    get(id: string): Promise<AppResult<PaymentDetails>>
+    create(input: PaymentCreateInput): Promise<AppResult<PaymentDetails>>
+    cancel(input: PaymentCancelInput): Promise<AppResult<PaymentDetails>>
+  }
   billing: {
     fees(input: FeeListInput): Promise<AppResult<{ items: FeeItem[]; total: number }>>
     saveFee(input: FeeSaveInput): Promise<AppResult<FeeItem>>

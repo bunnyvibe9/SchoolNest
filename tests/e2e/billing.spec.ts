@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput, billingStudent } from '../fixtures'
-test('finance staff issue immutable decimal invoices, change catalog prices and cancel across restart', async () => {
+test('finance staff issue invoices, allocate and reverse payments with persistent balances', async () => {
+  test.setTimeout(60000)
   const folder = mkdtempSync(join(tmpdir(), 'school-billing-ui-'))
   let app = await electron.launch({
     args: ['.'],
@@ -92,6 +93,104 @@ test('finance staff issue immutable decimal invoices, change catalog prices and 
       page.getByRole('cell', { name: 'TUITION · ค่าเล่าเรียน', exact: true }),
     ).toBeVisible()
     await expect(page.getByRole('cell', { name: '1.01', exact: true })).toBeVisible()
+    await page.evaluate(async () => {
+      const students = await window.school.billing.students({
+          page: 1,
+          pageSize: 25,
+          search: 'BILL-001',
+        }),
+        fees = await window.school.billing.fees({ page: 1, pageSize: 25, search: 'TUITION' })
+      if (!students.success || !fees.success) throw Error('payment fixture')
+      const input = {
+          requestId: crypto.randomUUID(),
+          studentId: students.data.items[0]!.id,
+          issueDate: '2026-06-01',
+          dueDate: '2026-06-30',
+          note: 'companion invoice',
+          discount: '0',
+          items: [
+            {
+              feeTypeId: fees.data.items[0]!.id,
+              description: '',
+              quantity: '1',
+              unitPrice: '2.02',
+            },
+          ],
+        },
+        preview = await window.school.billing.preview(input)
+      if (!preview.success) throw Error(preview.error.message)
+      const issued = await window.school.billing.issue({
+        ...input,
+        fingerprint: preview.data.fingerprint,
+      })
+      if (!issued.success) throw Error(issued.error.message)
+    })
+    await page.getByRole('button', { name: 'รับชำระใบแจ้งหนี้', exact: true }).click()
+    await page.getByLabel('วันที่รับชำระ', { exact: true }).fill('2026-06-15')
+    await page.getByRole('checkbox', { name: /INV-2026-000002/ }).check()
+    await page.getByLabel('จัดสรร INV-2026-000001', { exact: true }).fill('0.75')
+    await page.getByLabel('จัดสรร INV-2026-000002', { exact: true }).fill('1.01')
+    await page.getByLabel('ยอดรับชำระ (บาท)', { exact: true }).fill('1.77')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'บันทึกรับชำระ', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('ยอดจัดสรร')
+    await page.getByLabel('ยอดรับชำระ (บาท)', { exact: true }).fill('1.76')
+    await page.screenshot({ path: 'test-results/payment-entry.png' })
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'บันทึกรับชำระ', exact: true }).click()
+    await expect(
+      page.getByText('รับชำระแล้ว 0.75 บาท · คงเหลือ 1.25 บาท', { exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'ยกเลิกใบแจ้งหนี้', exact: true })).toBeDisabled()
+    await page.getByRole('button', { name: 'รับชำระใบแจ้งหนี้', exact: true }).click()
+    await page.getByLabel('วันที่รับชำระ', { exact: true }).fill('2026-06-15')
+    await page.getByLabel('ช่องทางชำระ', { exact: true }).selectOption('transfer')
+    await page.getByLabel('เลขอ้างอิง', { exact: true }).fill('BANK-UI-002')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'บันทึกรับชำระ', exact: true }).click()
+    await expect(
+      page.getByText('รับชำระแล้ว 2.00 บาท · คงเหลือ 0.00 บาท', { exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'รับชำระใบแจ้งหนี้', exact: true })).toHaveCount(
+      0,
+    )
+    await app.close()
+    app = await electron.launch({
+      args: ['.'],
+      env: { ...process.env, SCHOOL_TEST_USER_DATA: folder },
+    })
+    page = await app.firstWindow()
+    page.on('pageerror', (e) => errors.push(e.message))
+    await login()
+    await page.getByRole('link', { name: 'ใบแจ้งหนี้', exact: true }).click()
+    await page.getByRole('checkbox', { name: 'เฉพาะคงค้าง', exact: true }).check()
+    await expect(
+      page.getByRole('button', { name: 'เปิด INV-2026-000001', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: 'เปิด INV-2026-000002', exact: true }),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'การรับชำระ', exact: true }).click()
+    for (const number of ['RCPT-2026-000001', 'RCPT-2026-000002']) {
+      await page.getByRole('button', { name: `เปิด ${number}`, exact: true }).click()
+      if (number.endsWith('1')) {
+        await expect(page.getByRole('cell', { name: 'INV-2026-000002', exact: true })).toBeVisible()
+        await page.setViewportSize({ width: 1280, height: 720 })
+        await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+        await page.screenshot({ path: 'test-results/payment-dark-1280.png' })
+        await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
+      }
+      await page.getByLabel('เหตุผลยกเลิกการรับชำระ', { exact: true }).fill('ทดสอบกลับรายการ')
+      page.once('dialog', (dialog) => void dialog.accept())
+      await page.getByRole('button', { name: 'ยกเลิกการรับชำระ', exact: true }).click()
+      await expect(page.getByText('เหตุผลยกเลิก: ทดสอบกลับรายการ', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'กลับรายการรับชำระ', exact: true }).click()
+    }
+    await page.getByRole('link', { name: 'ใบแจ้งหนี้', exact: true }).click()
+    await page.getByRole('button', { name: 'เปิด INV-2026-000001', exact: true }).click()
+    await expect(
+      page.getByText('รับชำระแล้ว 0.00 บาท · คงเหลือ 2.00 บาท', { exact: true }),
+    ).toBeVisible()
     await page.getByLabel('เหตุผลยกเลิกใบแจ้งหนี้', { exact: true }).fill('ออกเอกสารทดสอบผิด')
     page.once('dialog', (dialog) => void dialog.accept())
     await page.getByRole('button', { name: 'ยกเลิกใบแจ้งหนี้', exact: true }).click()

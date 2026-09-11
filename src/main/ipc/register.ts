@@ -1,3 +1,5 @@
+import { registerPaymentIpc } from './payment.ipc'
+import type { PaymentService } from '../services/payment.service'
 import { registerBillingIpc } from './billing.ipc'
 import type { BillingService } from '../services/billing.service'
 import { registerGradingIpc } from './grading.ipc'
@@ -66,6 +68,7 @@ export function registerIpc(
     scores: ScoresService
     grading: GradingService
     billing: BillingService
+    payments: PaymentService
   },
   log: (event: string, error?: unknown) => void,
 ) {
@@ -104,6 +107,7 @@ export function registerIpc(
     services.auth.logout(senderId)
     return null
   })
+  registerPaymentIpc(handle, services.payments)
   registerBillingIpc(handle, services.billing)
   registerGradingIpc(handle, services.grading)
   registerScoresIpc(handle, services.scores)

@@ -1,3 +1,11 @@
+import { PaymentService } from '../src/main/services/payment.service'
+import {
+  payment,
+  paymentAllocation,
+  paymentNumberCounter,
+} from '../src/main/database/schema/payment'
+import { paymentCreateSchema, type PaymentCreateInput } from '../src/shared/schemas/payment'
+import { seedPayments } from '../scripts/seed-payments'
 import { seedInvoices } from '../scripts/seed-invoices'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -264,6 +272,27 @@ it('denies anonymous and assigned-only billing access and does not turn read per
   expect(() => service.preview(3, draft())).toThrow()
   expect(() => service.get(99, result.id)).toThrow()
   expect(() => service.students(99, query)).toThrow()
+  const payments = new PaymentService(connection.db, auth),
+    input: PaymentCreateInput = {
+      requestId: randomUUID(),
+      studentId,
+      date: '2026-06-15',
+      method: 'cash',
+      reference: '',
+      note: '',
+      amount: '100',
+      allocations: [{ invoiceId: result.id, expectedUpdatedAt: result.updatedAt, amount: '100' }],
+    },
+    posted = payments.create(1, input)
+  expect(payments.get(2, posted.id)).toEqual(posted)
+  expect(() => payments.create(2, input)).toThrow()
+  expect(() =>
+    payments.cancel(2, { id: posted.id, expectedUpdatedAt: posted.updatedAt, reason: 'denied' }),
+  ).toThrow()
+  expect(() => payments.list(3, query)).toThrow()
+  expect(() => payments.get(3, posted.id)).toThrow()
+  expect(() => payments.create(3, input)).toThrow()
+  expect(() => payments.get(99, posted.id)).toThrow()
 })
 it('seeds invoices and fee types atomically through validated services', () => {
   const students = new StudentService(connection.db, auth)
@@ -285,7 +314,136 @@ it('seeds invoices and fee types atomically through validated services', () => {
   })
   expect(service.list(1, { ...query, status: 'cancelled' }).total).toBe(3)
   expect(service.list(1, { ...query, studentId }).items[0]!.total).toBe('3600.00')
+  const payments = new PaymentService(connection.db, auth)
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_payment_seed BEFORE INSERT ON audit_log WHEN NEW.action='payment.create' BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => connection.db.transaction(() => seedPayments(service, payments, 1))).toThrow()
+  expect(payments.list(1, query).total).toBe(0)
+  expect(service.list(1, { ...query, outstanding: true }).total).toBe(27)
+  connection.sqlite.exec('DROP TRIGGER reject_payment_seed')
+  expect(connection.db.transaction(() => seedPayments(service, payments, 1))).toEqual({
+    receipts: 18,
+    cancelledPayments: 3,
+  })
+  expect(payments.list(1, { ...query, status: 'posted' }).total).toBe(15)
+  expect(service.list(1, { ...query, outstanding: true }).total).toBe(21)
   expect(connection.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
+})
+it('allocates partial and multi-invoice payments exactly, blocks invoice cancellation and reverses balances', () => {
+  const payments = new PaymentService(connection.db, auth),
+    first = issue(),
+    second = issue()
+  const input: PaymentCreateInput = {
+    requestId: randomUUID(),
+    studentId,
+    date: '2026-06-15',
+    method: 'cash',
+    reference: '',
+    note: '',
+    amount: '1234.56',
+    allocations: [
+      { invoiceId: first.id, expectedUpdatedAt: first.updatedAt, amount: '1000' },
+      { invoiceId: second.id, expectedUpdatedAt: second.updatedAt, amount: '234.56' },
+    ],
+  }
+  const posted = payments.create(1, input)
+  expect(posted.number).toBe('RCPT-2026-000001')
+  expect(payments.create(1, input)).toEqual(posted)
+  expect(service.get(1, first.id)).toMatchObject({ paid: '1000.00', balance: '0.00' })
+  expect(service.get(1, second.id)).toMatchObject({ paid: '234.56', balance: '765.44' })
+  expect(service.list(1, { ...query, outstanding: true }).total).toBe(1)
+  const fresh = service.get(1, first.id)
+  expect(() =>
+    service.cancel(1, { id: fresh.id, expectedUpdatedAt: fresh.updatedAt, reason: 'blocked' }),
+  ).toThrow('ยกเลิกการรับชำระ')
+  const cancelled = payments.cancel(1, {
+    id: posted.id,
+    expectedUpdatedAt: posted.updatedAt,
+    reason: 'แก้การรับเงิน',
+  })
+  expect(cancelled.allocations).toEqual(posted.allocations)
+  expect(payments.create(1, input)).toEqual(cancelled)
+  expect(service.get(1, second.id)).toMatchObject({ paid: '0.00', balance: '1000.00' })
+  expect(service.list(1, { ...query, outstanding: true }).total).toBe(2)
+  const reverted = service.get(1, first.id)
+  service.cancel(1, { id: reverted.id, expectedUpdatedAt: reverted.updatedAt, reason: 'corrected' })
+  expect(service.get(1, first.id).balance).toBe('0.00')
+})
+it('rejects overpayment, mixed students, stale versions, wrong sums, dates and duplicate allocations', () => {
+  const payments = new PaymentService(connection.db, auth),
+    bill = issue(),
+    input: PaymentCreateInput = {
+      requestId: randomUUID(),
+      studentId,
+      date: '2026-06-15',
+      method: 'cash',
+      reference: '',
+      note: '',
+      amount: '1',
+      allocations: [{ invoiceId: bill.id, expectedUpdatedAt: bill.updatedAt, amount: '1' }],
+    }
+  expect(() => payments.create(1, { ...input, amount: '2' })).toThrow('ยอดจัดสรร')
+  expect(() =>
+    payments.create(1, {
+      ...input,
+      amount: '1000.01',
+      allocations: [{ ...input.allocations[0]!, amount: '1000.01' }],
+    }),
+  ).toThrow('เกินยอด')
+  const other = new StudentService(connection.db, auth).save(1, {
+    data: { ...billingStudent, studentCode: 'OTHER' },
+    guardians: [],
+  })
+  expect(() => payments.create(1, { ...input, studentId: other.id })).toThrow('คนเดียวกัน')
+  expect(() => payments.create(1, { ...input, date: '2026-05-31' })).toThrow('วันออก')
+  expect(() => payments.create(1, { ...input, date: '2026-06-16' })).toThrow('ล่วงหน้า')
+  expect(paymentCreateSchema.safeParse({ ...input, method: 'transfer' }).success).toBe(false)
+  expect(
+    paymentCreateSchema.safeParse({
+      ...input,
+      allocations: [...input.allocations, ...input.allocations],
+    }).success,
+  ).toBe(false)
+  payments.create(1, input)
+  expect(() => payments.create(1, { ...input, requestId: randomUUID() })).toThrow('ถูกเปลี่ยน')
+  expect(() => payments.create(1, { ...input, note: 'changed' })).toThrow('คำขอนี้')
+  expect(service.get(1, bill.id).balance).toBe('999.00')
+})
+it('rolls back payment numbers, allocations and invoice versions on audit failure', () => {
+  const payments = new PaymentService(connection.db, auth),
+    bill = issue(),
+    input: PaymentCreateInput = {
+      requestId: randomUUID(),
+      studentId,
+      date: '2026-06-15',
+      method: 'cash',
+      reference: '',
+      note: '',
+      amount: '100',
+      allocations: [{ invoiceId: bill.id, expectedUpdatedAt: bill.updatedAt, amount: '100' }],
+    }
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_payment_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() => payments.create(1, input)).toThrow()
+  expect(service.get(1, bill.id)).toEqual(bill)
+  expect(connection.db.select().from(payment).all()).toHaveLength(0)
+  expect(connection.db.select().from(paymentAllocation).all()).toHaveLength(0)
+  expect(connection.db.select().from(paymentNumberCounter).all()).toHaveLength(0)
+  connection.sqlite.exec('DROP TRIGGER reject_payment_audit')
+  const posted = payments.create(1, input),
+    paid = service.get(1, bill.id)
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_payment_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'reject'); END",
+  )
+  expect(() =>
+    payments.cancel(1, { id: posted.id, expectedUpdatedAt: posted.updatedAt, reason: 'rollback' }),
+  ).toThrow()
+  expect(payments.get(1, posted.id)).toEqual(posted)
+  expect(service.get(1, bill.id)).toEqual(paid)
+  expect(() => payments.get(99, posted.id)).toThrow()
+  expect(() => payments.create(99, input)).toThrow()
 })
 it('rejects foreign-school students, fees and invoices without leaking them in lists', () => {
   const existing = issue(),
@@ -333,5 +491,100 @@ it('rejects foreign-school students, fees and invoices without leaking them in l
       reason: 'denied',
     }),
   ).toThrow('ไม่พบ')
+  const payments = new PaymentService(connection.db, auth),
+    input: PaymentCreateInput = {
+      requestId: randomUUID(),
+      studentId,
+      date: '2026-06-15',
+      method: 'cash',
+      reference: '',
+      note: '',
+      amount: '100',
+      allocations: [
+        { invoiceId: existing.id, expectedUpdatedAt: existing.updatedAt, amount: '100' },
+      ],
+    }
+  expect(() => payments.create(1, { ...input, studentId: otherStudent })).toThrow('ไม่พบนักเรียน')
+  expect(() =>
+    payments.create(1, {
+      ...input,
+      allocations: [{ ...input.allocations[0]!, invoiceId: otherInvoice }],
+    }),
+  ).toThrow('ไม่พบใบแจ้งหนี้')
+  const posted = payments.create(1, input),
+    foreignPayment = randomUUID()
+  connection.db
+    .insert(payment)
+    .values({
+      ...connection.db.select().from(payment).get()!,
+      id: foreignPayment,
+      schoolId: otherSchool,
+      studentId: otherStudent,
+    })
+    .run()
+  expect(payments.list(1, query).total).toBe(1)
+  expect(payments.list(1, { ...query, studentId: otherStudent }).total).toBe(0)
+  expect(() => payments.get(1, foreignPayment)).toThrow('ไม่พบ')
+  expect(() =>
+    payments.cancel(1, {
+      id: foreignPayment,
+      expectedUpdatedAt: posted.updatedAt,
+      reason: 'denied',
+    }),
+  ).toThrow('ไม่พบ')
   expect(connection.sqlite.pragma('foreign_key_check')).toEqual([])
+})
+it('keeps satang exact at the money ceiling and preserves receipt snapshots after student edits', () => {
+  const payments = new PaymentService(connection.db, auth),
+    bill = issue({ ...draft(), items: [{ ...draft().items[0]!, unitPrice: '999999999.99' }] })
+  const first = payments.create(1, {
+    requestId: randomUUID(),
+    studentId,
+    date: '2026-06-15',
+    method: 'cash',
+    reference: '',
+    note: '',
+    amount: '999999999.98',
+    allocations: [
+      { invoiceId: bill.id, expectedUpdatedAt: bill.updatedAt, amount: '999999999.98' },
+    ],
+  })
+  const last = service.get(1, bill.id)
+  expect(last.balance).toBe('0.01')
+  payments.create(1, {
+    requestId: randomUUID(),
+    studentId,
+    date: '2026-06-15',
+    method: 'cash',
+    reference: '',
+    note: '',
+    amount: '0.01',
+    allocations: [{ invoiceId: bill.id, expectedUpdatedAt: last.updatedAt, amount: '0.01' }],
+  })
+  expect(service.get(1, bill.id)).toMatchObject({ paid: '999999999.99', balance: '0.00' })
+  connection.db
+    .update(student)
+    .set({ firstName: 'new name' })
+    .where(eq(student.id, studentId))
+    .run()
+  expect(payments.get(1, first.id)).toEqual(first)
+  expect(() =>
+    payments.cancel(1, {
+      id: first.id,
+      expectedUpdatedAt: '2020-01-01T00:00:00Z',
+      reason: 'stale',
+    }),
+  ).toThrow('ถูกเปลี่ยน')
+  expect(
+    paymentCreateSchema.safeParse({
+      requestId: randomUUID(),
+      studentId,
+      date: '2026-06-15',
+      method: 'cash',
+      reference: '',
+      note: '',
+      amount: '0',
+      allocations: [{ invoiceId: bill.id, expectedUpdatedAt: last.updatedAt, amount: '0' }],
+    }).success,
+  ).toBe(false)
 })

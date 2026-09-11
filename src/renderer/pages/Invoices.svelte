@@ -5,6 +5,7 @@
   import DataTable from '../components/ui/DataTable.svelte'
   import Pagination from '../components/ui/Pagination.svelte'
   import Badge from '../components/ui/Badge.svelte'
+  import PaymentCreator from '../components/shared/PaymentCreator.svelte'
   import InvoiceCreator from '../components/shared/InvoiceCreator.svelte'
   import InvoiceDocument from '../components/shared/InvoiceDocument.svelte'
   import { unwrap, message } from '../utils/result'
@@ -17,6 +18,9 @@
     status = $state<'' | 'issued' | 'cancelled'>(''),
     busy = $state(false),
     creating = $state(false),
+    paying = $state(false),
+    receipt = $state(''),
+    outstanding = $state(false),
     pending = $state(false),
     selected = $state<InvoiceDetails | null>(null),
     error = $state(''),
@@ -33,6 +37,7 @@
           page: target,
           pageSize: 25,
           search,
+          outstanding,
           ...(status ? { status } : {}),
         }),
       )
@@ -94,6 +99,8 @@
   function back() {
     if (allowLeave()) {
       creating = false
+      paying = false
+      receipt = ''
       selected = null
       reason = ''
       void load(page)
@@ -112,7 +119,7 @@
 <div class="page-header">
   <div>
     <h1>{creating ? 'ออกใบแจ้งหนี้' : selected ? selected.number : 'ใบแจ้งหนี้'}</h1>
-    <p class="muted">เอกสารที่ออกแล้วแก้ไขไม่ได้ · ระบบรับชำระและจัดสรรเงินยังไม่เปิดใช้งาน</p>
+    <p class="muted">เอกสารที่ออกแล้วแก้ไขไม่ได้ · ยอดคงเหลือคำนวณจากการรับชำระที่ยังไม่ยกเลิก</p>
   </div>
   {#if creating || selected}<Button variant="default" disabled={busy || pending} onclick={back}
       >กลับรายการใบแจ้งหนี้</Button
@@ -132,6 +139,15 @@
       reason = ''
     }}
   />
+{:else if paying && selected}<PaymentCreator
+    invoice={selected}
+    bind:pending
+    onsaved={(payment) => {
+      receipt = payment.number
+      paying = false
+      void open(selected!.id)
+    }}
+  />
 {:else if selected}<div class="stack">
     <div>
       <Badge
@@ -140,6 +156,20 @@
       />
     </div>
     <InvoiceDocument snapshot={selected} />
+    <p>รับชำระแล้ว {selected.paid} บาท · คงเหลือ {selected.balance} บาท</p>
+    {#if receipt}<p role="status">บันทึกการรับชำระ {receipt}</p>{/if}
+    {#if canEdit && selected.status === 'issued' && selected.balance !== '0.00'}<div>
+        <Button
+          disabled={busy}
+          onclick={() => {
+            paying = true
+            receipt = ''
+          }}>รับชำระใบแจ้งหนี้</Button
+        >
+      </div>{/if}
+    {#if selected.paid !== '0.00'}<p class="muted">
+        ต้องยกเลิกการรับชำระในเมนูการรับชำระก่อนยกเลิกใบแจ้งหนี้นี้
+      </p>{/if}
     <p class="muted">
       สร้างเมื่อ {selected.createdAt} (UTC) · ข้อมูลนักเรียน โรงเรียน และรายการเก็บไว้ ณ เวลาออกเอกสาร
     </p>
@@ -156,8 +186,10 @@
           /></label
         >
         <div>
-          <Button type="submit" variant="danger" disabled={busy || !reason.trim()}
-            >ยกเลิกใบแจ้งหนี้</Button
+          <Button
+            type="submit"
+            variant="danger"
+            disabled={busy || !reason.trim() || selected.paid !== '0.00'}>ยกเลิกใบแจ้งหนี้</Button
           >
         </div>
       </form>{/if}
@@ -183,6 +215,13 @@
       ><option value="">ทุกสถานะ</option><option value="issued">ออกแล้ว</option><option
         value="cancelled">ยกเลิกแล้ว</option
       ></select
+    ><label class="row"
+      ><input
+        type="checkbox"
+        bind:checked={outstanding}
+        disabled={busy}
+        onchange={() => load()}
+      />เฉพาะคงค้าง</label
     ><Button type="submit" variant="default" disabled={busy}>ค้นหา</Button>
   </form>
   <DataTable
@@ -192,15 +231,16 @@
       'นักเรียน ณ วันที่ออก',
       'วันที่ออก / ครบกำหนด',
       'ยอดสุทธิ (บาท)',
+      'คงเหลือ (บาท)',
       'สถานะ',
       'เปิด',
     ]}
     {rows}
     >{#snippet row(item)}<td class="mono">{item.number}</td><td
         >{item.studentCode} · {item.studentName}</td
-      ><td>{item.issueDate} / {item.dueDate}</td><td class="mono">{item.total}</td><td
-        >{item.status === 'issued' ? 'ออกแล้ว' : 'ยกเลิกแล้ว'}</td
-      ><td
+      ><td>{item.issueDate} / {item.dueDate}</td><td class="mono">{item.total}</td><td class="mono"
+        >{item.balance}</td
+      ><td>{item.status === 'issued' ? 'ออกแล้ว' : 'ยกเลิกแล้ว'}</td><td
         ><Button
           variant="invisible"
           disabled={busy}
@@ -222,7 +262,7 @@
   </p>{/if}
 
 <style>
-  label {
+  label:not(.row) {
     display: grid;
     gap: 6px;
   }

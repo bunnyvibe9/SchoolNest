@@ -1,4 +1,5 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm'
+import { Decimal } from 'decimal.js'
+import { and, count, desc, eq, sql, getTableColumns } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import type { SchoolDatabase } from '../database/database'
 import { feeType, invoice, invoiceItem, invoiceNumberCounter } from '../database/schema/billing'
@@ -12,6 +13,16 @@ import type {
   InvoiceListInput,
   InvoiceSnapshot,
 } from '../../shared/schemas/billing'
+const paidCents = sql<number>`coalesce((SELECT sum(CAST(round(pa.amount * 100) AS INTEGER)) FROM payment_allocation pa JOIN payment p ON p.id = pa.payment_id WHERE pa.invoice_id = invoice.id AND p.status = 'posted'), 0)`
+export function invoiceBalance(total: number, paid: number, status: string) {
+  return {
+    paid: new Decimal(paid).div(100).toFixed(2),
+    balance:
+      status === 'cancelled'
+        ? '0.00'
+        : new Decimal(total).minus(new Decimal(paid).div(100)).toFixed(2),
+  }
+}
 export class BillingRepository {
   constructor(private readonly db: SchoolDatabase) {}
   fees(schoolId: string, input: FeeListInput) {
@@ -106,6 +117,9 @@ export class BillingRepository {
       eq(invoice.schoolId, schoolId),
       input.status ? eq(invoice.status, input.status) : undefined,
       input.studentId ? eq(invoice.studentId, input.studentId) : undefined,
+      input.outstanding
+        ? and(eq(invoice.status, 'issued'), sql`round(${invoice.total} * 100) > ${paidCents}`)
+        : undefined,
       search([invoice.number, invoice.studentCode, invoice.studentName], input.search),
     )
     return {
@@ -119,6 +133,7 @@ export class BillingRepository {
           issueDate: invoice.issueDate,
           dueDate: invoice.dueDate,
           total: invoice.total,
+          paidCents,
           status: invoice.status,
           updatedAt: invoice.updatedAt,
         })
@@ -128,13 +143,17 @@ export class BillingRepository {
         .limit(input.pageSize)
         .offset((input.page - 1) * input.pageSize)
         .all()
-        .map((row) => ({ ...row, total: row.total.toFixed(2) })),
+        .map(({ paidCents, ...row }) => ({
+          ...row,
+          ...invoiceBalance(row.total, paidCents, row.status),
+          total: row.total.toFixed(2),
+        })),
       total: this.db.select({ n: count() }).from(invoice).where(where).get()!.n,
     }
   }
   find(schoolId: string, id: string) {
     return this.db
-      .select()
+      .select({ ...getTableColumns(invoice), paidCents })
       .from(invoice)
       .where(and(eq(invoice.schoolId, schoolId), eq(invoice.id, id)))
       .get()

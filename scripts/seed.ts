@@ -11,6 +11,8 @@ import { TimetableService } from '../src/main/services/timetable.service'
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { seedPayments } from './seed-payments'
+import { PaymentService } from '../src/main/services/payment.service'
 import { openDatabase } from '../src/main/database/database'
 import { SetupService } from '../src/main/services/setup.service'
 import { AuthRepository } from '../src/main/repositories/auth.repository'
@@ -68,10 +70,15 @@ async function main() {
         attendance,
         ...seedScores(academics, new ScoresService(database.db, auth), 1),
         ...seedInvoices(new BillingService(database.db, auth), 1),
+        ...seedPayments(
+          new BillingService(database.db, auth),
+          new PaymentService(database.db, auth),
+          1,
+        ),
       }
     })
     console.log(
-      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Seeded ${seeded.invoices} invoices (${seeded.cancelledInvoices} cancelled) and two fee types. Payment demo data follows the payment module.`,
+      `Demo school created in .local/demo. Username: demo.admin\nOne-time generated development password: ${password}\nSeeded 5 teachers, 4 levels, 3 classrooms, 5 subjects and 15 courses with weekly timetables. Also seeded 30 students, 15 shared guardians and annual enrollments. Seeded ${seeded.attendance} attendance sessions. Seeded 45 assessment definitions, ${seeded.sheets} score sheets and ${seeded.finalized} finalized course result. Seeded ${seeded.invoices} invoices (${seeded.cancelledInvoices} cancelled) and two fee types. Seeded ${seeded.receipts} payments (${seeded.cancelledPayments} cancelled), including partial and full allocations.`,
     )
   } finally {
     database.close()

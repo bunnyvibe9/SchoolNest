@@ -1,3 +1,4 @@
+import * as payments from './schema/payment'
 import * as billing from './schema/billing'
 import * as scores from './schema/scores'
 import * as assessments from './schema/assessment'
@@ -41,6 +42,7 @@ export function openDatabase(filename: string, migrationsFolder: string) {
         ...assessments,
         ...scores,
         ...billing,
+        ...payments,
       },
     })
     migrate(db, { migrationsFolder })
