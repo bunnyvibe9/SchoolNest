@@ -9,7 +9,7 @@ import {
   stageRestore,
   type StagedRestore,
 } from '../database/restore-stage'
-import { recordRestoreIntent } from '../database/restore-journal'
+import { readRestoreJournal, recordRestoreIntent } from '../database/restore-journal'
 import { SystemRepository } from '../repositories/system.repository'
 import { AuditRepository } from '../repositories/audit.repository'
 import { IpcMaintenance } from '../ipc/maintenance'
@@ -160,6 +160,30 @@ export class RestoreService {
       throw new AppError('CONFLICT', 'ตัวอย่างหมดอายุหรือถูกใช้แล้ว กรุณาเลือกไฟล์ใหม่')
     this.check(sender, pending.ticket)
     return pending
+  }
+  review(sender: number, raw: { token: string }): RestorePreview {
+    this.available()
+    return { ...this.selected(sender, restoreTokenSchema.parse(raw).token).preview }
+  }
+  latest(sender: number) {
+    const ticket = this.authorize(sender),
+      journal = readRestoreJournal(this.root)
+    return journal?.schoolId === ticket.schoolId ? { id: journal.id, phase: journal.phase } : null
+  }
+  async safety(sender: number) {
+    const ticket = this.authorize(sender),
+      journal = readRestoreJournal(this.root)
+    if (!journal || journal.schoolId !== ticket.schoolId)
+      throw new AppError('CONFLICT', 'ไม่พบชุดกู้คืนของโรงเรียนนี้')
+    const path = join(restoreFolder(this.root, journal.id), 'safety.db')
+    if ((await fileDigest(path)) !== journal.safety)
+      throw new AppError(
+        'CONFLICT',
+        'สำเนาก่อนกู้คืนเปลี่ยนหรือเสียหาย กรุณาเก็บไฟล์และติดต่อผู้ดูแล',
+      )
+    this.check(sender, ticket)
+    verifySnapshot(path, ticket.schoolId)
+    return path
   }
   discard(sender: number, raw: { token: string }) {
     this.available()

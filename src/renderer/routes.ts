@@ -179,6 +179,13 @@ export const routes = [
     load: () => import('./pages/Backups.svelte'),
   },
   {
+    path: '/restore',
+    label: 'กู้คืนข้อมูล',
+    permission: 'backup.restore',
+    manage: 'backup.restore',
+    load: () => import('./pages/Restore.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',

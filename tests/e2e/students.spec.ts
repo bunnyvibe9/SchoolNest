@@ -1,10 +1,11 @@
 import { test, expect, _electron as electron } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 import { studentImportFlow } from './student-import-flow'
 import { backupFlow } from './backup-flow'
+import { restoreFlow, restoreFailureFlow } from './restore-flow'
 import { interruptedRestoreFixture } from './restore-recovery-fixture'
 test('persists student, shared guardian edits, enrollment, transfer, closure and archival through desktop UI', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-student-ui-'))
@@ -277,7 +278,51 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
         window.school.students.findAll({ page: 1, pageSize: 25, search: '00004' }),
       ),
     ).toMatchObject({ success: true, data: { total: 2 } })
+    await restoreFlow(app, page, folder)
+    app = await launch()
+    page = await app.firstWindow()
+    await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+    await expect(page.getByRole('button', { name: 'เมนูผู้ใช้' })).toBeVisible()
+    expect(await page.evaluate(() => window.school.system.status())).toMatchObject({
+      success: true,
+      data: { schoolName: setupInput.school.nameTh },
+    })
+    await page.getByRole('link', { name: 'กู้คืนข้อมูล', exact: true }).click()
+    await expect(page.getByLabel('ผลกู้คืนครั้งล่าสุด')).toContainText('กู้คืนสำเร็จ')
+    expect(await page.evaluate(() => window.school.restores.latest())).toMatchObject({
+      success: true,
+      data: { phase: 'complete' },
+    })
+    await app.evaluate(({ shell }) => {
+      shell.showItemInFolder = (path) => {
+        ;(globalThis as unknown as { revealed: string }).revealed = path
+      }
+    })
+    await page.getByRole('button', { name: 'แสดงสำเนาก่อนกู้คืน' }).click()
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { revealed: string }).revealed))
+      .toContain('safety.db')
+    await page.screenshot({ path: 'test-results/restore-complete.png' })
+    const fault = await restoreFailureFlow(app, page, folder)
+    writeFileSync(fault.journal, fault.saved)
+    app = await launch()
+    page = await app.firstWindow()
+    await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+    await expect(page.getByRole('button', { name: 'เมนูผู้ใช้' })).toBeVisible()
+    expect(await page.evaluate(() => window.school.system.status())).toMatchObject({
+      success: true,
+      data: { schoolName: 'ข้อมูลเดิมหลังข้อผิดพลาด' },
+    })
   } finally {
+    await app
+      .evaluate(({ dialog }) => {
+        dialog.showMessageBoxSync = () => 1
+      })
+      .catch(() => {})
     await app.close()
     rmSync(folder, { recursive: true, force: true })
   }

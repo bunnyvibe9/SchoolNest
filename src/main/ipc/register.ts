@@ -1,3 +1,4 @@
+import { registerRestoreIpc } from './restore.ipc'
 import type { RestoreService } from '../services/restore.service'
 import type { IpcMaintenance } from './maintenance'
 import type { BackupService } from '../services/backup.service'
@@ -133,6 +134,7 @@ export function registerIpc(
     services.restores.clear()
     return null
   })
+  registerRestoreIpc(handle, window, services.restores)
   registerStudentImportIpc(handle, window, services.imports)
   registerExportIpc(handle, window, services.exports)
   registerPaymentIpc(handle, services.payments)

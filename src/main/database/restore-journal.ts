@@ -51,7 +51,7 @@ function noSidecars(path: string) {
   if (['-wal', '-shm', '-journal'].some((suffix) => existsSync(path + suffix)))
     reject('RESTORE_DATABASE_NOT_CLOSED')
 }
-function readJournal(root: string): Journal | undefined {
+export function readRestoreJournal(root: string): Journal | undefined {
   const file = join(root, 'restore-journal.json')
   if (!existsSync(file)) return
   if (!lstatSync(file).isFile() || lstatSync(file).size > 4096) reject('RESTORE_JOURNAL_INVALID')
@@ -81,7 +81,7 @@ async function hashIfPresent(path: string) {
 
 /** Requires a stopped/drained app, closed SQLite, and a verified safety.db in the staging folder. */
 export async function recordRestoreIntent(root: string, staged: StagedRestore) {
-  if (readJournal(root)?.phase === 'prepared') reject('RESTORE_ALREADY_PENDING')
+  if (readRestoreJournal(root)?.phase === 'prepared') reject('RESTORE_ALREADY_PENDING')
   const folder = restoreFolder(root, staged.id),
     primary = join(root, 'school.db'),
     candidate = join(folder, 'candidate.db'),
@@ -113,7 +113,7 @@ export async function recordRestoreIntent(root: string, staged: StagedRestore) {
 export async function recoverOfflineRestore(
   root: string,
 ): Promise<'none' | 'complete' | 'aborted'> {
-  const journal = readJournal(root)
+  const journal = readRestoreJournal(root)
   if (!journal) return 'none'
   // Keep a durable terminal record: a later normal WAL write must never trigger an old rollback.
   if (journal.phase !== 'prepared') {

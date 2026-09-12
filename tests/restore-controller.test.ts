@@ -283,3 +283,57 @@ it('cancels safely when renderer/session cleanup occurs while the fresh safety s
   expect(existsSync(join(root, 'restore-journal.json'))).toBe(false)
   expect(existsSync(restoreFolder(root, staged.token))).toBe(false)
 })
+it('hides another school recovery record and never reveals its safety path', async () => {
+  writeFileSync(
+    join(root, 'restore-journal.json'),
+    JSON.stringify({
+      version: 1,
+      phase: 'complete',
+      id: '00000000-0000-4000-8000-000000000001',
+      schoolId: '00000000-0000-4000-8000-000000000002',
+      original: '1'.repeat(64),
+      candidate: '2'.repeat(64),
+      safety: '3'.repeat(64),
+    }),
+  )
+  expect(service.latest(1)).toBeNull()
+  await expect(service.safety(1)).rejects.toThrow()
+})
+it('checks the retained safety fingerprint before revealing it after a restart', async () => {
+  const staged = await preview()
+  await commit(staged.token)
+  await recoverOfflineRestore(root)
+  const current = openDatabase(join(root, 'school.db'), migrations)
+  const nextAuth = new AuthService(new AuthRepository(current.db))
+  try {
+    await nextAuth.login(1, setupInput.admin)
+    const nextBackups = new BackupService(
+      current.db,
+      current.sqlite,
+      nextAuth,
+      join(root, 'backups'),
+      () => {},
+    )
+    const next = new RestoreService(
+      current,
+      nextAuth,
+      nextBackups,
+      new IpcMaintenance(),
+      root,
+      migrations,
+      () => {},
+    )
+    const path = join(restoreFolder(root, staged.token), 'safety.db')
+    expect(await next.safety(1)).toBe(path)
+    const safety = new Database(path)
+    try {
+      safety.prepare('UPDATE school SET name_th=?').run('modified but valid SQLite')
+    } finally {
+      safety.close()
+    }
+    await expect(next.safety(1)).rejects.toMatchObject({ code: 'CONFLICT' })
+  } finally {
+    nextAuth.clear()
+    current.close()
+  }
+})

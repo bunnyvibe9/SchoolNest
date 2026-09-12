@@ -3,6 +3,13 @@ import type { SchoolApi } from '../shared/types/api'
 
 // Each exposed function has a fixed channel; renderer never chooses an IPC channel.
 export const schoolApi: SchoolApi = {
+  restores: {
+    open: () => ipcRenderer.invoke('restore:open'),
+    discard: (token) => ipcRenderer.invoke('restore:discard', { token }),
+    commit: (input) => ipcRenderer.invoke('restore:commit', input),
+    latest: () => ipcRenderer.invoke('restore:latest'),
+    revealSafety: () => ipcRenderer.invoke('restore:reveal-safety'),
+  },
   backups: {
     status: () => ipcRenderer.invoke('backup:status'),
     create: () => ipcRenderer.invoke('backup:create'),

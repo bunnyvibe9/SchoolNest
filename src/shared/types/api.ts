@@ -116,6 +116,17 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  restores: {
+    open(): Promise<AppResult<import('../schemas/restore').RestorePreview | null>>
+    discard(token: string): Promise<AppResult<null>>
+    commit(input: {
+      token: string
+      password: string
+      confirmed: true
+    }): Promise<AppResult<{ restartRequired: true } | null>>
+    latest(): Promise<AppResult<{ id: string; phase: 'prepared' | 'complete' | 'aborted' } | null>>
+    revealSafety(): Promise<AppResult<null>>
+  }
   backups: {
     status(): Promise<AppResult<import('./backup').BackupStatus>>
     create(): Promise<AppResult<import('./backup').BackupFile>>
