@@ -1,3 +1,4 @@
+import type { IpcMaintenance } from './maintenance'
 import type { BackupService } from '../services/backup.service'
 import { shell } from 'electron'
 import { registerStudentImportIpc } from './student-import.ipc'
@@ -60,6 +61,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    maintenance: IpcMaintenance
     backups: BackupService
     imports: StudentImportService
     exports: ExportService
@@ -99,7 +101,9 @@ export function registerIpc(
           !trustedFrame(event.senderFrame.url, origin)
         )
           throw new AppError('FORBIDDEN', 'ไม่อนุญาตให้เข้าถึงระบบ')
-        const data = await operation(schema.parse(payload), event.sender.id)
+        const data = await services.maintenance.run(() =>
+          operation(schema.parse(payload), event.sender.id),
+        )
         return { success: true, data }
       } catch (error) {
         log(channel, error)

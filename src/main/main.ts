@@ -22,6 +22,7 @@ import { SystemService } from './services/system.service'
 import { AuthService } from './services/auth.service'
 import { SetupService } from './services/setup.service'
 import { registerIpc } from './ipc/register'
+import { IpcMaintenance } from './ipc/maintenance'
 import { SchoolService } from './services/school.service'
 import { UserService } from './services/user.service'
 import { RoleService } from './services/role.service'
@@ -89,6 +90,7 @@ if (!app.requestSingleInstanceLock()) {
           log,
         )
         const services = {
+          maintenance: new IpcMaintenance(),
           auth,
           backups,
           imports: new StudentImportService(database.db, auth),

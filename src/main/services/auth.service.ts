@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import type { LoginInput } from '../../shared/schemas/setup'
+import { loginSchema, type LoginInput } from '../../shared/schemas/setup'
 import type { SessionUser } from '../../shared/types/api'
 import type { PermissionCode, Scope } from '../../shared/permissions'
 import { AuthRepository } from '../repositories/auth.repository'
@@ -16,10 +16,19 @@ export class AuthService {
     private readonly repository: AuthRepository,
     private readonly now = Date.now,
   ) {}
-  async login(senderId: number, input: LoginInput): Promise<SessionUser> {
+  private startPasswordCheck() {
     if (this.loginPending || this.now() < this.blockedUntil)
       throw new AppError('FORBIDDEN', 'กรุณารอสักครู่ก่อนเข้าสู่ระบบอีกครั้ง')
     this.loginPending = true
+  }
+  private passwordFailure(): never {
+    this.failureCount++
+    this.blockedUntil =
+      this.now() + Math.min(60_000, 1000 * 2 ** Math.min(this.failureCount - 1, 6))
+    throw new AppError('UNAUTHENTICATED', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง')
+  }
+  async login(senderId: number, input: LoginInput): Promise<SessionUser> {
+    this.startPasswordCheck()
     try {
       const user = this.repository.findByUsername(input.username)
       const valid = await verifyPassword(
@@ -28,16 +37,40 @@ export class AuthService {
       )
       const currentUser = user ? this.repository.findById(user.id) : undefined
       if (!currentUser?.active || !valid || currentUser.passwordHash !== user?.passwordHash) {
-        this.failureCount++
-        this.blockedUntil =
-          this.now() + Math.min(60_000, 1000 * 2 ** Math.min(this.failureCount - 1, 6))
-        throw new AppError('UNAUTHENTICATED', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง')
+        this.passwordFailure()
       }
       this.failureCount = 0
       this.blockedUntil = 0
       this.repository.recordLogin(currentUser.id)
       this.sessions.set(senderId, { userId: currentUser.id, lastActivity: this.now() })
       return this.requireUser(senderId)
+    } finally {
+      this.loginPending = false
+    }
+  }
+  async reauthenticateRestore(senderId: number, rawPassword: string): Promise<SessionUser> {
+    const password = loginSchema.shape.password.parse(rawPassword)
+    const { user } = this.authorize(senderId, 'backup.restore')
+    const session = this.sessions.get(senderId)!
+    const credentials = this.repository.findById(user.id)!
+    this.startPasswordCheck()
+    try {
+      const valid = await verifyPassword(password, credentials.passwordHash)
+      // A correct password must not revive a logged-out, replaced or invalidated session.
+      if (this.sessions.get(senderId) !== session)
+        throw new AppError('UNAUTHENTICATED', 'เซสชันเปลี่ยน กรุณาเข้าสู่ระบบอีกครั้ง')
+      const current = this.authorize(senderId, 'backup.restore').user
+      const latest = this.repository.findById(user.id)
+      if (
+        current.id !== user.id ||
+        current.schoolId !== user.schoolId ||
+        latest?.passwordHash !== credentials.passwordHash
+      )
+        throw new AppError('UNAUTHENTICATED', 'ข้อมูลบัญชีเปลี่ยน กรุณาเข้าสู่ระบบอีกครั้ง')
+      if (!valid) this.passwordFailure()
+      this.failureCount = 0
+      this.blockedUntil = 0
+      return current
     } finally {
       this.loginPending = false
     }
