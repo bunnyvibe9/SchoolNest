@@ -10,16 +10,24 @@ import {
   rmSync,
   statSync,
   statfsSync,
+  readFileSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir, cpus } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setupInput } from '../tests/fixtures'
+import { parseArgs } from 'node:util'
+import assert from 'node:assert/strict'
 
 // Opt-in, synthetic, warm-cache benchmark of the actual Electron restore:open IPC path.
-// Dialog/shell actions are stubbed; no restore commit or production database is used.
-// --backups instead measures manual creation and retained-safety reveal using closed-fixture relaunches.
-const backupsMode = process.argv.includes('--backups')
+// All modes use only an owned temporary school. Dialog/shell/relaunch actions are supervised.
+// --commit performs a real commit and normal startup recovery ONLY in that temporary school.
+const { values } = parseArgs({
+  options: { backups: { type: 'boolean' }, commit: { type: 'boolean' } },
+})
+assert(!(values.backups && values.commit), 'Choose --backups or --commit, not both')
+const backupsMode = values.backups ?? false,
+  commitMode = values.commit ?? false
 const MiB = 1024 * 1024
 const sizes = [0, 64, 256]
 const repeats = 3
@@ -117,7 +125,8 @@ async function main() {
             payload,
             '2026-06-01T00:00:00.000Z',
           )
-        if (backupsMode) db.exec("UPDATE app_setting SET value='false' WHERE key='backup.enabled'")
+        if (backupsMode || commitMode)
+          db.exec("UPDATE app_setting SET value='false' WHERE key='backup.enabled'")
         db.exec('COMMIT')
       } finally {
         db.close()
@@ -126,29 +135,31 @@ async function main() {
       const samples = []
       const safetyId = randomUUID(),
         safetyFolder = join(root, '.restore', safetyId)
-      if (backupsMode) {
+      if (backupsMode || commitMode) {
         await app.close()
         const primary = join(root, 'school.db')
         if (['-wal', '-shm', '-journal'].some((suffix) => existsSync(primary + suffix)))
           throw Error('FIXTURE_REQUIRES_CLOSED_DATABASE')
         // Only this benchmark's stopped, temporary school is replaced; never copy a live primary.
         copyFileSync(source, primary)
-        mkdirSync(safetyFolder, { recursive: true, mode: 0o700 })
-        copyFileSync(source, join(safetyFolder, 'safety.db'))
-        // Synthetic terminal metadata only, not a commit/recovery/durability test.
-        writeFileSync(
-          join(root, 'restore-journal.json'),
-          JSON.stringify({
-            version: 1,
-            phase: 'complete',
-            id: safetyId,
-            schoolId: login.data.schoolId,
-            original: await digest(base),
-            candidate: before,
-            safety: before,
-          }),
-          { mode: 0o600 },
-        )
+        if (backupsMode) {
+          mkdirSync(safetyFolder, { recursive: true, mode: 0o700 })
+          copyFileSync(source, join(safetyFolder, 'safety.db'))
+          // Synthetic terminal metadata only, not a commit/recovery/durability test.
+          writeFileSync(
+            join(root, 'restore-journal.json'),
+            JSON.stringify({
+              version: 1,
+              phase: 'complete',
+              id: safetyId,
+              schoolId: login.data.schoolId,
+              original: await digest(base),
+              candidate: before,
+              safety: before,
+            }),
+            { mode: 0o600 },
+          )
+        }
         app = await electron.launch({ args: ['.'], env })
         page = await app.firstWindow()
         await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible()
@@ -228,6 +239,128 @@ async function main() {
         if (!preview.data) throw Error('RESTORE_PREVIEW_CANCELLED')
         if (preview.data.sourceMigrations !== preview.data.migrations)
           throw Error('UNEXPECTED_MIGRATION')
+        if (commitMode) {
+          const marker = `benchmark-current-${payloadMiB}-${run}`
+          const changed = await page.evaluate(async (nameTh) => {
+            const school = await window.school.school.get()
+            if (!school.success) return school
+            const { code, nameEn, address, phone, email, updatedAt } = school.data
+            return window.school.school.update({
+              code,
+              nameTh,
+              nameEn: nameEn ?? '',
+              address: address ?? '',
+              phone: phone ?? '',
+              email: email ?? '',
+              expectedUpdatedAt: updatedAt,
+            })
+          }, marker)
+          assert(changed.success, 'Current marker update failed')
+          await app.evaluate(({ app, dialog }) => {
+            const state = globalThis as unknown as {
+              benchmarkQuit: () => void
+              benchmarkQuitRequested: boolean
+            }
+            state.benchmarkQuit = app.quit.bind(app)
+            state.benchmarkQuitRequested = false
+            app.quit = () => {
+              state.benchmarkQuitRequested = true
+            }
+            app.relaunch = () => {} // This supervisor launches the replacement process.
+            dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
+            // A failed synthetic commit must return its IPC error, not block on an OS modal.
+            dialog.showErrorBox = () => {}
+          })
+          await startHeartbeat(app)
+          const committed = await page.evaluate((input) => window.school.restores.commit(input), {
+            token: preview.data.token,
+            password: setupInput.admin.password,
+            confirmed: true as const,
+          })
+          const commitSample = { operation: 'commit', ...(await stopHeartbeat(app)) }
+          assert(
+            committed.success && committed.data?.restartRequired,
+            'Commit did not request restart',
+          )
+          await expect
+            .poll(() =>
+              app.evaluate(
+                () =>
+                  (globalThis as unknown as { benchmarkQuitRequested: boolean })
+                    .benchmarkQuitRequested,
+              ),
+            )
+            .toBe(true)
+          const journalPath = join(root, 'restore-journal.json')
+          const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
+          assert.equal(journal.phase, 'prepared')
+          assert.equal(journal.id, preview.data.token)
+          assert.equal(journal.schoolId, login.data.schoolId)
+          const stagedFolder = join(root, '.restore', preview.data.token)
+          assert.equal(await digest(join(root, 'school.db')), journal.original)
+          assert.equal(await digest(join(stagedFolder, 'candidate.db')), journal.candidate)
+          assert.equal(await digest(join(stagedFolder, 'safety.db')), journal.safety)
+          const inspect = (file: string, expectedName: string) => {
+            const db = new DatabaseSync(file, { readOnly: true })
+            try {
+              assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok')
+              assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
+              assert.equal(db.prepare('SELECT name_th FROM school').get()?.name_th, expectedName)
+              assert.equal(
+                db
+                  .prepare("SELECT count(*) AS n FROM audit_log WHERE action='benchmark.synthetic'")
+                  .get()?.n,
+                rows,
+              )
+            } finally {
+              db.close()
+            }
+          }
+          inspect(join(stagedFolder, 'safety.db'), marker)
+          inspect(join(stagedFolder, 'candidate.db'), setupInput.school.nameTh)
+          await app.evaluate(({ app }) => {
+            app.quit = (globalThis as unknown as { benchmarkQuit: () => void }).benchmarkQuit
+          })
+          await app.close()
+          const started = performance.now()
+          app = await electron.launch({ args: ['.'], env })
+          page = await app.firstWindow()
+          await expect(
+            page.getByRole('heading', { name: 'เข้าสู่ระบบ', exact: true }),
+          ).toBeVisible()
+          const startupSample = {
+            operation: 'startup-to-login',
+            durationMs: performance.now() - started,
+          }
+          const session = await page.evaluate(
+            (input) => window.school.auth.login(input),
+            setupInput.admin,
+          )
+          assert(
+            session.success && session.data.schoolId === login.data.schoolId,
+            'Restored credentials failed',
+          )
+          assert.equal(JSON.parse(readFileSync(journalPath, 'utf8')).phase, 'complete')
+          inspect(join(root, 'school.db'), setupInput.school.nameTh)
+          assert.equal(await digest(join(stagedFolder, 'previous.db')), journal.original)
+          assert.equal(await digest(join(stagedFolder, 'safety.db')), journal.safety)
+          inspect(join(stagedFolder, 'previous.db'), marker)
+          assert.equal(await digest(source), before, 'Source changed')
+          samples.push(commitSample, startupSample)
+          for (const measurement of [commitSample, startupSample])
+            console.log(
+              JSON.stringify({
+                payloadMiB,
+                fileMiB: statSync(source).size / MiB,
+                run: run + 1,
+                ...measurement,
+              }),
+            )
+          // Test-only teardown of a completed cycle; never a production cleanup procedure.
+          rmSync(journalPath)
+          rmSync(stagedFolder, { recursive: true })
+          continue
+        }
         const discard = await page.evaluate(
           (token) => window.school.restores.discard(token),
           preview.data.token,
@@ -255,7 +388,7 @@ async function main() {
     mkdirSync(folder, { recursive: true })
     const output = join(
       folder,
-      `${backupsMode ? 'backups' : 'restore'}-${Date.now()}-${randomUUID()}.json`,
+      `${commitMode ? 'commit' : backupsMode ? 'backups' : 'restore'}-${Date.now()}-${randomUUID()}.json`,
     )
     writeFileSync(
       output,
@@ -268,9 +401,11 @@ async function main() {
           diagnosticBudgetMs: 100,
           idle,
           results,
-          limitations: backupsMode
-            ? 'Actual manual-create and safety-reveal IPC, synthetic audit-heavy warm-cache data. Auto backups disabled in the closed fixture; safety uses synthetic terminal metadata and shell action is stubbed. No commit, startup recovery, daily verification, cold disk or Windows durability claim.'
-            : 'Synthetic audit-heavy warm-cache snapshots; native picker stubbed. Measures Main timer gaps, not peak memory, cold disks, commit/recovery or installed-Windows durability. No restore was committed.',
+          limitations: commitMode
+            ? 'Actual commit and normal startup recovery in an owned synthetic temporary school only. Dialog accepted by stub; quit briefly held for measurement, then real shutdown and supervised replacement launch. Startup is launch-to-login wall time, NOT a Main heartbeat/recovery-only metric. No cold disk, crash/power-loss, native installed-Windows or disaster-recovery acceptance claim.'
+            : backupsMode
+              ? 'Actual manual-create and safety-reveal IPC, synthetic audit-heavy warm-cache data. Auto backups disabled in the closed fixture; safety uses synthetic terminal metadata and shell action is stubbed. No commit, startup recovery, daily verification, cold disk or Windows durability claim.'
+              : 'Synthetic audit-heavy warm-cache snapshots; native picker stubbed. Measures Main timer gaps, not peak memory, cold disks, commit/recovery or installed-Windows durability. No restore was committed.',
         },
         null,
         2,
@@ -279,6 +414,14 @@ async function main() {
     )
     console.log(`Report: ${output}`)
   } finally {
+    // Restore a held quit even when a commit assertion fails, so the owned process can stop.
+    if (commitMode)
+      await app
+        .evaluate(({ app }) => {
+          const quit = (globalThis as unknown as { benchmarkQuit?: () => void }).benchmarkQuit
+          if (quit) app.quit = quit
+        })
+        .catch(() => {})
     await app.close()
   }
 }

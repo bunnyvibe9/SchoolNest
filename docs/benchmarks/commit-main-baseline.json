@@ -1,0 +1,172 @@
+{
+  "capturedAt": "2026-09-12T21:18:51.928Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "versions": {
+      "node": "24.20.0",
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.8",
+      "brotli": "1.2.0",
+      "cldr": "48.0",
+      "icu": "78.2",
+      "llhttp": "9.4.3",
+      "merve": "1.2.2",
+      "modules": "149",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "openssl": "0.0.0",
+      "simdjson": "4.6.6",
+      "simdutf": "7.7.0",
+      "sqlite": "3.53.4",
+      "tz": "2025c",
+      "undici": "7.29.0",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "15.2.124.19-electron.0",
+      "zlib": "1.3.2.1-motley",
+      "zstd": "1.6.0",
+      "electron": "44.3.0",
+      "chrome": "152.0.7977.78"
+    }
+  },
+  "cpu": "Apple M4 Max",
+  "intervalMs": 10,
+  "diagnosticBudgetMs": 100,
+  "idle": {
+    "durationMs": 252.73683399999982,
+    "maxGapMs": 11.170749999999998,
+    "ticks": 23,
+    "rssAfterMiB": 219.828125
+  },
+  "results": [
+    {
+      "payloadMiB": 0,
+      "rows": 0,
+      "fileMiB": 0.63671875,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 335.49487499999987,
+          "maxGapMs": 140.42395799999986,
+          "ticks": 17,
+          "rssAfterMiB": 222.578125
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 745.3972920000006
+        },
+        {
+          "operation": "commit",
+          "durationMs": 333.173125,
+          "maxGapMs": 142.93945899999994,
+          "ticks": 17,
+          "rssAfterMiB": 224.546875
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 736.453125
+        },
+        {
+          "operation": "commit",
+          "durationMs": 335.4542920000001,
+          "maxGapMs": 147.007292,
+          "ticks": 17,
+          "rssAfterMiB": 224.390625
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 712.6457919999993
+        }
+      ]
+    },
+    {
+      "payloadMiB": 64,
+      "rows": 16273,
+      "fileMiB": 75.41015625,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 1136.212834,
+          "maxGapMs": 150.6295,
+          "ticks": 61,
+          "rssAfterMiB": 437.5
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1148.5886249999985
+        },
+        {
+          "operation": "commit",
+          "durationMs": 1137.300584,
+          "maxGapMs": 152.9820840000002,
+          "ticks": 62,
+          "rssAfterMiB": 403.90625
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1129.1055420000012
+        },
+        {
+          "operation": "commit",
+          "durationMs": 1134.5075000000002,
+          "maxGapMs": 153.71283300000005,
+          "ticks": 61,
+          "rssAfterMiB": 427.4375
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1160.4938749999965
+        }
+      ]
+    },
+    {
+      "payloadMiB": 256,
+      "rows": 65092,
+      "fileMiB": 299.76953125,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 3721.3745,
+          "maxGapMs": 660.1183330000003,
+          "ticks": 191,
+          "rssAfterMiB": 603.046875
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2483.0284169999977
+        },
+        {
+          "operation": "commit",
+          "durationMs": 3700.9127080000007,
+          "maxGapMs": 647.3307090000008,
+          "ticks": 192,
+          "rssAfterMiB": 762.59375
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2522.8464170000007
+        },
+        {
+          "operation": "commit",
+          "durationMs": 3701.521667,
+          "maxGapMs": 654.8797919999997,
+          "ticks": 192,
+          "rssAfterMiB": 760.96875
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2479.602375000002
+        }
+      ]
+    }
+  ],
+  "limitations": "Actual commit and normal startup recovery in an owned synthetic temporary school only. Dialog accepted by stub; quit briefly held for measurement, then real shutdown and supervised replacement launch. Startup is launch-to-login wall time, NOT a Main heartbeat/recovery-only metric. No cold disk, crash/power-loss, native installed-Windows or disaster-recovery acceptance claim."
+}

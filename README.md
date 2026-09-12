@@ -36,7 +36,7 @@ yarn dist:win
 
 `dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
 
-For opt-in large-file measurements, run `yarn bench:restore`. It uses isolated synthetic snapshots and never commits a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Preparation now runs in an Electron utility process with unchanged validation. `yarn bench:restore --backups` measures manual backup and retained-safety reveal; their validation now runs off Main, with publication and session checks retained. Daily/commit/recovery paths and installed Windows still require acceptance.
+For opt-in large-file measurements, run `yarn bench:restore`. Its default mode uses isolated synthetic snapshots without committing a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Preparation now runs in an Electron utility process with unchanged validation. `yarn bench:restore --backups` measures manual backup and retained-safety reveal; their validation now runs off Main, with publication and session checks retained. The explicit `yarn bench:restore --commit` mode performs real commit/recovery cycles only in its owned temporary school, with stubbed confirmation and supervised relaunch. Commit stalls remain measured but unfixed; daily/startup phase, abnormal recovery and installed-Windows acceptance remain open.
 
 ### Login reliability investigation
 

@@ -2,7 +2,7 @@
 
 ## Reproduce
 
-Run `yarn bench:restore` from the repository root. This opt-in benchmark builds the real Electron app, uses an isolated temporary school, and invokes the actual `restore:open` IPC path. It does not call restore commit or access a real school database. The `--backups` variant below replaces only its stopped temporary fixture.
+Run `yarn bench:restore` from the repository root. This opt-in benchmark builds the real Electron app, uses an isolated temporary school, and invokes the actual `restore:open` IPC path. The default mode does not commit a restore. No mode accesses a real school database: `--backups` replaces only its stopped temporary fixture, while the explicit `--commit` mode below commits and recovers only that owned temporary school.
 
 - Requires at least 4 GiB free in the temporary filesystem.
 - Builds a base snapshot, then adds 0/64/256 MiB of synthetic audit payloads to private copies.
@@ -93,6 +93,26 @@ Initial idle maximum was 12.2 ms. Responsiveness improved, not throughput: proce
 
 Tests hold finalization/verification to check busy/idle, stop/drain, post-await logout denial and no publication after revocation. They also cover helper failure without replacement/pruning or deletion of existing targets. Real Electron kills a finalizer, verifies no publication or pending-file leak, then creates successfully. The updated helper passes the unsigned macOS ASAR smoke described above; restore preparation and existing installation/recovery tests also pass.
 
+## Real commit and normal recovery baseline
+
+Run `yarn bench:restore --commit`. This mode **does commit restores**, but only against the script's newly created temporary school. It cannot be combined with `--backups`; unknown flags are rejected. It uses the same synthetic size matrix and three cycles per size. Both the current database and candidate contain the large dataset; the current school receives a distinct marker through its normal update API after preview.
+
+The real commit IPC performs reauthentication, drain, candidate audit/finalization, safety creation, connection close and intent publication. Native confirmation is stubbed to accept. Quit is briefly held so the completed IPC's Main heartbeat can be captured, then restored for real shutdown. Relaunch is suppressed and a new process is launched by the supervisor. The commit service and startup recovery code run unchanged; the application generates the recovery journal.
+
+Before shutdown, the script checks the actual `prepared` journal ID/school and all three recorded hashes, candidate data and latest safety marker. After normal startup it requires a `complete` journal, usable restored credentials, the installed candidate's name/row count/integrity/foreign keys, the original marker and exact original hash in `previous.db`, unchanged safety hash, and an unchanged selected source. Completed fixture cycles are removed by test-only teardown; that cleanup is not an operator recovery procedure.
+
+With production code at `e2575c8`, the same M4 Max/Electron44.3 host produced this [raw baseline](benchmarks/commit-main-baseline.json):
+
+| File size  | Median commit wall time | Worst commit Main gap | Median launch-to-login-screen |
+| ---------- | ----------------------: | --------------------: | ----------------------------: |
+| 0.64 MiB   |                335.5 ms |              147.0 ms |                      736.5 ms |
+| 75.41 MiB  |              1,136.2 ms |              153.7 ms |                    1,148.6 ms |
+| 299.77 MiB |              3,701.5 ms |              660.1 ms |                    2,483.0 ms |
+
+Initial idle maximum was 11.2 ms. All nine commits and healthy recovery cycles passed the data checks. The commit path still exceeds the exploratory 100 ms Main budget, even for the small fixture. Task #21 tracks phase-level diagnosis and safe isolation; these measurements do not attribute the gaps to an individual verification, close or fsync call.
+
+Startup timing is external wall time from replacement launch until the login heading is visible, **before submitting credentials**. It includes process launch, recovery, database open and renderer initialization. It is neither a recovery-only duration nor a Main heartbeat measurement. Startup Main gaps, abnormal/crash recovery, large outstanding WAL, pre-migration work, cold/slow storage and installed Windows remain unmeasured by this run.
+
 ## Shared validation call map
 
 | Caller                                    | Execution and ordering today                                                                                                        | Measurement status                              |
@@ -101,9 +121,9 @@ Tests hold finalization/verification to check busy/idle, stop/drain, post-await 
 | `BackupService.manual` → `createSnapshot` | Main online copy yields; helper finalize/verify/fsync completes before Main authorization/audit and rename                          | Actual IPC measured above                       |
 | `BackupService.daily`                     | Main metadata scan; helper verifies today's files or finalizes creation; whole operation tracked as busy                            | Reviewed, not timed here                        |
 | `RestoreService.safety`                   | Main streaming digest, helper verification, fresh ticket check and shell reveal; whole operation tracked as busy                    | Actual IPC measured above with terminal fixture |
-| `RestoreService.commit`                   | Drained Main: candidate verification, candidate audit/finalization, safety snapshot/finalization, close, then intent recording      | Reviewed, not timed here                        |
-| `recordRestoreIntent`                     | Closed primary: candidate and safety verification before durable journal publication                                                | Reviewed, not timed here                        |
-| `recoverOfflineRestore`                   | Before opening SQLite/window: verify target+safety, then installed primary on the healthy path; hashes/layout guards surround moves | Reviewed, not timed here                        |
+| `RestoreService.commit`                   | Drained Main: candidate verification, candidate audit/finalization, safety snapshot/finalization, close, then intent recording      | Actual IPC aggregate measured above             |
+| `recordRestoreIntent`                     | Closed primary: candidate and safety verification before durable journal publication                                                | Included in commit, not separately timed        |
+| `recoverOfflineRestore`                   | Before opening SQLite/window: verify target+safety, then installed primary on the healthy path; hashes/layout guards surround moves | Healthy startup aggregate wall time only        |
 | `backupBeforeMigration`                   | Before opening the normal connection/window: same snapshot finalization; also used by Node CLI                                      | Reviewed, not timed here                        |
 
 A normal commit therefore includes five verification calls across its candidate, safety and intent phases; healthy startup recovery includes three more. These are call counts, **not** estimates derived by multiplying the measurements above. Corruption and interrupted layouts follow different paths.
@@ -112,7 +132,7 @@ Moving shared checks off Main must retain all validation and filesystem ordering
 
 ## Remaining acceptance work
 
-Task #19 remains open for actual daily/commit/recovery/startup measurements and broader datasets/storage. Task #20 has addressed the two measured live-path stalls without changing commit or offline recovery execution. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
+Task #19 has now measured real commit and healthy supervised recovery cycles as described above. It remains open for actual daily checks, startup phase/Main-gap measurements, abnormal recovery, large outstanding WAL, pre-migration work and broader/cold datasets. Task #20 addressed the two earlier live-path stalls; #21 now tracks confirmed commit stalls. Commit and offline recovery execution are unchanged by this benchmark. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
 
 ## Limits
 
