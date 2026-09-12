@@ -7,6 +7,7 @@ import { SetupService } from '../src/main/services/setup.service'
 import { AuthService } from '../src/main/services/auth.service'
 import { UserService } from '../src/main/services/user.service'
 import { RoleService } from '../src/main/services/role.service'
+import { AppearanceService } from '../src/main/services/appearance.service'
 import { SchoolService } from '../src/main/services/school.service'
 import { AuthRepository } from '../src/main/repositories/auth.repository'
 import { UserRepository } from '../src/main/repositories/user.repository'
@@ -34,6 +35,62 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
+it('persists appearance per account without management grants and denies cross-account/stale writes', async () => {
+  let preferences = new AppearanceService(connection.db, auth)
+  const owner = { userId: auth.requireUser(1).id }
+  expect(preferences.get(1, owner)).toEqual({ theme: null, updatedAt: null })
+  const dark = preferences.save(1, { ...owner, theme: 'dark', expectedUpdatedAt: null })
+  expect(() => preferences.save(1, { ...owner, theme: 'light', expectedUpdatedAt: null })).toThrow()
+  await users.create(1, {
+    username: 'theme.user',
+    email: '',
+    password: 'another secure password',
+    roleIds: [],
+  })
+  const other = await auth.login(2, { username: 'theme.user', password: 'another secure password' })
+  expect(other.permissions).toEqual([])
+  expect(preferences.get(2, { userId: other.id }).theme).toBeNull()
+  preferences.save(2, { userId: other.id, theme: 'system', expectedUpdatedAt: null })
+  expect(() => preferences.get(2, owner)).toThrow()
+  expect(() =>
+    preferences.save(2, { ...owner, theme: 'light', expectedUpdatedAt: dark.updatedAt }),
+  ).toThrow()
+  expect(preferences.get(1, owner)).toEqual(dark)
+  connection.close()
+  connection = openDatabase(join(folder, 'school.db'), resolve('src/main/database/migrations'))
+  auth = new AuthService(new AuthRepository(connection.db))
+  await auth.login(1, setupInput.admin)
+  preferences = new AppearanceService(connection.db, auth)
+  expect(preferences.get(1, owner)).toEqual(dark)
+})
+it('validates appearance writes, rolls back on audit failure and rejects logged-out sessions', () => {
+  const preferences = new AppearanceService(connection.db, auth),
+    owner = { userId: auth.requireUser(1).id }
+  expect(() =>
+    preferences.save(1, { ...owner, theme: 'automatic', expectedUpdatedAt: null } as never),
+  ).toThrow()
+  expect(() =>
+    preferences.save(1, {
+      ...owner,
+      theme: 'dark',
+      expectedUpdatedAt: null,
+      key: 'backup.enabled',
+    } as never),
+  ).toThrow()
+  const previous = preferences.save(1, { ...owner, theme: 'dark', expectedUpdatedAt: null })
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_appearance BEFORE INSERT ON audit_log WHEN NEW.action='appearance.update' BEGIN SELECT RAISE(ABORT, 'test'); END",
+  )
+  expect(() =>
+    preferences.save(1, { ...owner, theme: 'light', expectedUpdatedAt: previous.updatedAt }),
+  ).toThrow()
+  expect(preferences.get(1, owner)).toEqual(previous)
+  auth.logout(1)
+  expect(() => preferences.get(1, owner)).toThrow()
+  expect(() =>
+    preferences.save(1, { ...owner, theme: 'system', expectedUpdatedAt: previous.updatedAt }),
+  ).toThrow()
+})
 it('updates school and audit together, rejects stale writes and unauthenticated reads', () => {
   expect(() => schools.get(999)).toThrow()
   const previous = schools.get(1)

@@ -116,7 +116,7 @@
     <TopBar
       schoolName={status.schoolName ?? ''}
       context={`${status.academicYear ?? '—'} / ${status.semester ?? '—'}`}
-      ><ThemeSelect /><Button
+      >{#key user.id}<ThemeSelect userId={user.id} />{/key}<Button
         variant="invisible"
         onclick={() => (palette = true)}
         aria-label="ค้นหาคำสั่ง"><Icon name="search" /> ค้นหา</Button

@@ -1,3 +1,5 @@
+import { appearanceOwnerSchema, appearanceSaveSchema } from '../../shared/schemas/appearance'
+import type { AppearanceService } from '../services/appearance.service'
 import { backupPolicySchema } from '../../shared/schemas/backup-policy'
 import { auditListSchema } from '../../shared/schemas/audit'
 import type { AuditService } from '../services/audit.service'
@@ -66,6 +68,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    appearance: AppearanceService
     audit: AuditService
     restores: RestoreService
     maintenance: IpcMaintenance
@@ -118,6 +121,12 @@ export function registerIpc(
       }
     })
   }
+  handle('appearance:get', appearanceOwnerSchema, (input, sender) =>
+    services.appearance.get(sender, input),
+  )
+  handle('appearance:save', appearanceSaveSchema, (input, sender) =>
+    services.appearance.save(sender, input),
+  )
   handle('audit:list', auditListSchema, (input, sender) => services.audit.list(sender, input))
   handle('backup:save-policy', backupPolicySchema, (input, sender) =>
     services.backups.savePolicy(sender, input),

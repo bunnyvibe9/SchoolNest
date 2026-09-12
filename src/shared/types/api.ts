@@ -116,6 +116,14 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  appearance: {
+    get(
+      input: import('../schemas/appearance').AppearanceOwner,
+    ): Promise<AppResult<import('../schemas/appearance').AppearancePreference>>
+    save(
+      input: import('../schemas/appearance').AppearanceInput,
+    ): Promise<AppResult<import('../schemas/appearance').AppearancePreference>>
+  }
   audit: {
     list(
       input: import('../schemas/audit').AuditListInput,

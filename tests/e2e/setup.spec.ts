@@ -93,6 +93,34 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     await page.screenshot({ path: 'test-results/school-settings-light.png' })
     await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
     await page.screenshot({ path: 'test-results/school-settings-dark.png' })
+    await expect(page.getByRole('combobox', { name: 'รูปแบบสี' })).toBeEnabled()
+    expect(
+      await page.evaluate(async () => {
+        const session = await window.school.auth.current()
+        if (!session.success || !session.data) throw Error('missing session')
+        const userId = session.data.id,
+          result = await window.school.appearance.get({ userId })
+        if (!result.success) throw Error('missing preference')
+        return window.school.appearance.save({
+          userId,
+          theme: 'system',
+          expectedUpdatedAt: result.data.updatedAt,
+        })
+      }),
+    ).toMatchObject({ success: true })
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
+    await expect(page.getByRole('alert')).toContainText('จำรูปแบบสีไม่สำเร็จ')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.screenshot({ path: 'test-results/appearance-conflict.png' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.getByRole('button', { name: 'โหลดรูปแบบสีใหม่' }).click()
+    await expect(page.getByRole('combobox', { name: 'รูปแบบสี' })).toHaveValue('system')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await expect(page.getByRole('combobox', { name: 'รูปแบบสี' })).toBeEnabled()
     await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
     await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
     const editor = page.getByRole('dialog', { name: 'เพิ่มผู้ใช้' })
@@ -129,6 +157,7 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     await page.getByRole('button', { name: 'เมนูผู้ใช้' }).click()
     await page.getByRole('menuitem', { name: 'ออกจากระบบ' }).click()
     await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'รูปแบบสี' })).toHaveValue('light')
   } finally {
     await app.close()
   }
@@ -141,6 +170,15 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
     await expect(page.getByLabel('ชื่อโรงเรียน (ไทย)')).toHaveValue('โรงเรียนทดสอบที่แก้ไขแล้ว')
     await expect(page.getByLabel('โทรศัพท์', { exact: true })).toHaveValue('020333333')
+    await expect(page.getByRole('combobox', { name: 'รูปแบบสี' })).toHaveValue('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    expect(
+      await page.evaluate(async () => {
+        const current = await window.school.auth.current()
+        if (!current.success || !current.data) throw Error('missing session')
+        return window.school.appearance.get({ userId: current.data.id })
+      }),
+    ).toMatchObject({ success: true, data: { theme: 'dark' } })
   } finally {
     await restarted.close()
     rmSync(folder, { recursive: true, force: true })

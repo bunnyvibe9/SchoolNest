@@ -90,7 +90,20 @@ Preview shows every row's errors with pagination, an errors-only filter and full
 
 School identity/contact edits require school-wide `school.manage`; reading requires `school.read`. Saves validate all fields, advance optimistic versions even under clock rollback, and audit the complete change atomically. On conflict, the form keeps the draft; **โหลดข้อมูลใหม่** asks before discarding it and loading the latest record. Issued invoice snapshots do not change when school details change.
 
-Current year/semester selection and grading rules remain in their existing validated academic workspaces. Appearance is currently a local renderer preference, not a SQLite-backed school policy. Thai language, Asia/Bangkok dates and retention of 30 automatic backup files remain fixed runtime behavior. The automatic-backup switch now persists to `backup.enabled` and is effective; other seeded `app_setting` keys do not imply editable controls. Broader runtime settings are still unfinished.
+Supported settings for the current Thai, single-school release:
+
+| Setting                 | Where / authority                                                 | Persistence                                   |
+| ----------------------- | ----------------------------------------------------------------- | --------------------------------------------- |
+| School identity/contact | School workspace; school-wide school management                   | SQLite, versioned and audited                 |
+| Current year/semester   | Academic workspaces; school-wide academic management              | SQLite with validated calendar relationships  |
+| Grading ranges          | Grading workspace; school-wide academic management                | SQLite; finalized-grade locks enforced        |
+| Automatic backup on/off | Backup workspace; school-wide backup + settings management        | SQLite, versioned and audited                 |
+| Account appearance      | Top bar; authenticated owner only, no administrative grant needed | SQLite, versioned and audited                 |
+| Before-login appearance | Top bar; device-only choice                                       | Local browser storage, not school backup data |
+
+Account appearance supports light/dark/system and survives restart and database restore with the account. Main rejects other-account IDs and unknown fields; there is no generic settings-key API. Missing/invalid theme values fall back to the device choice until the user saves a preference. Authenticated changes never overwrite the before-login device choice. Failed or stale saves revert the displayed theme and offer reload; system mode follows OS color changes without further writes.
+
+Thai language, Asia/Bangkok dates, THB currency and retention of 30 automatic backup files remain fixed. English UI and arbitrary timezone/retention controls are not shipped. Legacy seeded `appearance.theme`, language/timezone and retention keys are not editable policies; the supported backup flag is `backup.enabled`.
 
 ## Audit history
 
@@ -104,7 +117,7 @@ Automatic backup defaults to enabled. Changing it requires school-wide `backup.c
 
 The backup workspace creates manual snapshots in `userData/backups` and reveals that managed folder without accepting renderer filesystem paths. It requires school-wide `backup.create` and a completed, single-school database; the copied snapshot's school is checked too. Manual publication rechecks the current user/permission after copying. These are whole-database backups, including user records and password hashes, not permission-filtered exports.
 
-After setup, automatic backups run once per Asia/Bangkok day while the app is open, with minute checks and catch-up on the next launch. Existing daily files are verified once per process before reuse. Retention keeps 30 automatic snapshots and never removes manual, pre-migration or unknown files. New backups are finalized before pruning; pruning failures retain extra files and show a warning. Automatic failures are reported and retried without stopping the app. The UI lists the latest 50 completed filenames and has explicit refresh rather than session-extending polling.
+After setup, enabled automatic backups run once per Asia/Bangkok day while the app is open, with minute checks and catch-up on the next launch. Existing daily files are verified once per process before reuse. Retention keeps 30 automatic snapshots and never removes manual, pre-migration or unknown files. New backups are finalized before pruning; pruning failures retain extra files and show a warning. Automatic failures are reported and retried without stopping the app. The UI lists the latest 50 completed filenames and has explicit refresh rather than session-extending polling.
 
 Manual, automatic and pre-migration snapshots share SQLite's online backup API, private staging, DELETE-journal finalization, integrity/foreign-key checks, file fsync and rename. Ordinary failures clean staging; process termination can leave private `.backup-pending-*` directories for investigation. Operational `backup.request` intent audits precede publication in the live database (automatic requests have a null system actor); the audit is not a filesystem-success guarantee or part of its own snapshot. Shutdown waits for active backup work before closing SQLite. Closing a window/logging out can cancel an unpublished manual backup when its permission recheck fails.
 
