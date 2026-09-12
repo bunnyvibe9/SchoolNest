@@ -20,6 +20,7 @@
     "format:check": "prettier --check .",
     "test": "node scripts/test.mjs",
     "test:e2e": "yarn native:electron && yarn build && playwright test",
+    "bench:restore": "yarn native:electron && yarn build && tsx scripts/benchmark-restore.ts",
     "native:node": "node scripts/native-node.mjs",
     "native:electron": "electron-builder install-app-deps",
     "postinstall": "yarn native:electron",

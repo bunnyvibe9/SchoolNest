@@ -36,6 +36,8 @@ yarn dist:win
 
 `dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
 
+For opt-in large-file measurements, run `yarn bench:restore`. It uses isolated synthetic snapshots and never commits a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Main preparation stalls are measured and remain a release blocker.
+
 ### Login reliability investigation
 
 An earlier intermittent first-login timeout remains unresolved. Reproduce with `yarn test:e2e tests/e2e/login-stability.spec.ts --repeat-each=10` (100 login/reload cycles). The original academics scenario also captures failures. These checks use isolated synthetic data, no login retries, and a five-second post-login navigation checkpoint so diagnostics run before the test deadline.

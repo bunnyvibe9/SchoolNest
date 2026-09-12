@@ -1,0 +1,127 @@
+{
+  "capturedAt": "2026-09-12T19:30:42.466Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "versions": {
+      "node": "24.20.0",
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.8",
+      "brotli": "1.2.0",
+      "cldr": "48.0",
+      "icu": "78.2",
+      "llhttp": "9.4.3",
+      "merve": "1.2.2",
+      "modules": "149",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "openssl": "0.0.0",
+      "simdjson": "4.6.6",
+      "simdutf": "7.7.0",
+      "sqlite": "3.53.4",
+      "tz": "2025c",
+      "undici": "7.29.0",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "15.2.124.19-electron.0",
+      "zlib": "1.3.2.1-motley",
+      "zstd": "1.6.0",
+      "electron": "44.3.0",
+      "chrome": "152.0.7977.78"
+    }
+  },
+  "cpu": "Apple M4 Max",
+  "intervalMs": 10,
+  "diagnosticBudgetMs": 100,
+  "idle": {
+    "durationMs": 251.18129199999998,
+    "maxGapMs": 12.190292,
+    "ticks": 21,
+    "rssAfterMiB": 220.65625
+  },
+  "results": [
+    {
+      "payloadMiB": 0,
+      "rows": 0,
+      "fileMiB": 0.63671875,
+      "samples": [
+        {
+          "durationMs": 51.821957999999995,
+          "maxGapMs": 48.725124999999935,
+          "ticks": 1,
+          "rssAfterMiB": 226.453125
+        },
+        {
+          "durationMs": 48.45770799999991,
+          "maxGapMs": 45.97979200000009,
+          "ticks": 1,
+          "rssAfterMiB": 230.453125
+        },
+        {
+          "durationMs": 48.35445800000002,
+          "maxGapMs": 45.954792,
+          "ticks": 1,
+          "rssAfterMiB": 234.21875
+        }
+      ]
+    },
+    {
+      "payloadMiB": 64,
+      "rows": 16273,
+      "fileMiB": 75.3828125,
+      "samples": [
+        {
+          "durationMs": 374.6483750000002,
+          "maxGapMs": 207.0646670000001,
+          "ticks": 17,
+          "rssAfterMiB": 318.421875
+        },
+        {
+          "durationMs": 377.32937500000025,
+          "maxGapMs": 217.44291699999985,
+          "ticks": 16,
+          "rssAfterMiB": 375.234375
+        },
+        {
+          "durationMs": 365.6663330000001,
+          "maxGapMs": 201.4692500000001,
+          "ticks": 17,
+          "rssAfterMiB": 384.46875
+        }
+      ]
+    },
+    {
+      "payloadMiB": 256,
+      "rows": 65092,
+      "fileMiB": 299.70703125,
+      "samples": [
+        {
+          "durationMs": 1416.3239160000003,
+          "maxGapMs": 712.7703750000001,
+          "ticks": 71,
+          "rssAfterMiB": 436.125
+        },
+        {
+          "durationMs": 1405.752708,
+          "maxGapMs": 711.8864589999994,
+          "ticks": 70,
+          "rssAfterMiB": 460.484375
+        },
+        {
+          "durationMs": 1382.0744590000013,
+          "maxGapMs": 699.6023750000004,
+          "ticks": 69,
+          "rssAfterMiB": 513.84375
+        }
+      ]
+    }
+  ],
+  "limitations": "Synthetic audit-heavy warm-cache snapshots; native picker stubbed. Measures Main timer gaps, not peak memory, cold disks, commit/recovery or installed-Windows durability. No restore was committed."
+}
