@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
+import { studentImportFlow } from './student-import-flow'
 test('persists student, shared guardian edits, enrollment, transfer, closure and archival through desktop UI', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-student-ui-'))
   const launch = () =>
@@ -233,6 +234,29 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
         ],
       },
     })
+    await studentImportFlow(app, page, folder)
+    await app.close()
+    app = await launch()
+    page = await app.firstWindow()
+    await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+    await expect(page.getByRole('button', { name: 'เมนูผู้ใช้' })).toBeVisible()
+    const imported = await page.evaluate(async () => {
+      const result = await window.school.students.findAll({
+        page: 1,
+        pageSize: 25,
+        search: '00004',
+      })
+      if (!result.success) throw Error('Missing imported students')
+      return Promise.all(result.data.items.map((item) => window.school.students.findById(item.id)))
+    })
+    expect(imported).toHaveLength(2)
+    for (const result of imported)
+      expect(result).toMatchObject({
+        success: true,
+        data: { guardians: [], enrollments: [], data: { active: true, gender: 'unspecified' } },
+      })
   } finally {
     await app.close()
     rmSync(folder, { recursive: true, force: true })

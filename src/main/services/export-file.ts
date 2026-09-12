@@ -13,7 +13,7 @@ export function spreadsheetText(value: string | number | boolean | null) {
     throw new AppError('CONFLICT', 'ข้อมูลมีอักขระควบคุมหรือข้อความยาวเกินข้อจำกัดไฟล์')
   return /^[\s]*[=+\-@]|^[\t\r\n]/.test(text) ? `'${text}` : text
 }
-export async function encodeExport(table: ExportTable, format: 'csv' | 'xlsx') {
+export async function encodeExport(table: ExportTable, format: 'csv' | 'xlsx', autoFilter = true) {
   // ponytail: capped at 10k rows/20MiB; move larger exports to a streaming worker when needed.
   if (table.rows.length > 10000) throw new AppError('CONFLICT', 'ผลลัพธ์เกิน 10,000 แถว')
   const rows = [table.columns, ...table.rows].map((row) => row.map(spreadsheetText))
@@ -34,7 +34,11 @@ export async function encodeExport(table: ExportTable, format: 'csv' | 'xlsx') {
       column.width = 24
     })
     sheet.getRow(1).font = { bold: true }
-    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: table.columns.length } }
+    if (autoFilter)
+      sheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: 1, column: table.columns.length },
+      }
     result = Buffer.from(await book.xlsx.writeBuffer())
   }
   if (result.length > limit) throw new AppError('CONFLICT', 'ไฟล์ส่งออกเกิน 20 MB')

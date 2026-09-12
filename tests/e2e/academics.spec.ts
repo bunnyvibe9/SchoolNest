@@ -298,6 +298,11 @@ test('manages academics, attendance, assessments and finalized grades through de
     await expect(page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'รายงานการเงิน', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'ภาพรวมโรงเรียน', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'นำเข้านักเรียน', exact: true })).toHaveCount(0)
+    expect(await page.evaluate(() => window.school.imports.open())).toMatchObject({
+      success: false,
+      error: { code: 'FORBIDDEN' },
+    })
     await expect(page.getByRole('link', { name: 'ส่งออกข้อมูล', exact: true })).toHaveCount(0)
     expect(
       await page.evaluate(

@@ -10,6 +10,7 @@ import { AuditRepository } from '../repositories/audit.repository'
 import { AppError } from '../utils/errors'
 import { assertRule } from './academic-rules'
 import { schoolDate } from './enrollment-rules'
+import { validateStudentDates } from './student-rules'
 import {
   guardianUpdateSchema,
   type GuardianUpdateInput,
@@ -120,16 +121,7 @@ export class StudentService {
           )
         if (!input.data.active && (!previous || previous.active))
           this.auth.authorize(senderId, 'student.delete')
-        assertRule(
-          !input.data.birthDate || input.data.birthDate <= schoolDate(),
-          'วันเกิดต้องไม่อยู่ในอนาคต',
-        )
-        assertRule(
-          !input.data.birthDate ||
-            !input.data.admissionDate ||
-            input.data.birthDate <= input.data.admissionDate,
-          'วันรับเข้าต้องไม่ก่อนวันเกิด',
-        )
+        validateStudentDates(input.data)
         if (previous) {
           if (!input.data.active || input.data.status !== 'studying')
             assertRule(

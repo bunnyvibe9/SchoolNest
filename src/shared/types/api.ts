@@ -116,6 +116,17 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  imports: {
+    open(): Promise<AppResult<import('../schemas/student-import').ImportPreview | null>>
+    template(): Promise<AppResult<{ fileName: string } | null>>
+    page(input: {
+      token: string
+      page: number
+      errorsOnly: boolean
+    }): Promise<AppResult<import('../schemas/student-import').ImportPage>>
+    discard(token: string): Promise<AppResult<null>>
+    commit(token: string): Promise<AppResult<{ count: number }>>
+  }
   exports: {
     save(
       input: import('../schemas/export').ExportInput,

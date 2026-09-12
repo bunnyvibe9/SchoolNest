@@ -1,3 +1,5 @@
+import { registerStudentImportIpc } from './student-import.ipc'
+import type { StudentImportService } from '../services/student-import.service'
 import { registerExportIpc } from './export.ipc'
 import type { ExportService } from '../services/export.service'
 import type { DashboardService } from '../services/dashboard.service'
@@ -56,6 +58,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    imports: StudentImportService
     exports: ExportService
     dashboard: DashboardService
     auth: AuthService
@@ -111,8 +114,10 @@ export function registerIpc(
   handle('auth:current', z.undefined(), (_, senderId) => services.auth.current(senderId))
   handle('auth:logout', z.undefined(), (_, senderId) => {
     services.auth.logout(senderId)
+    services.imports.clear()
     return null
   })
+  registerStudentImportIpc(handle, window, services.imports)
   registerExportIpc(handle, window, services.exports)
   registerPaymentIpc(handle, services.payments)
   registerBillingIpc(handle, services.billing)

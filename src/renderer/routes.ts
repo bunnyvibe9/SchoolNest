@@ -165,6 +165,13 @@ export const routes = [
     load: () => import('./pages/Exports.svelte'),
   },
   {
+    path: '/student-import',
+    label: 'นำเข้านักเรียน',
+    permission: 'student.import',
+    manage: 'student.create',
+    load: () => import('./pages/StudentImport.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',

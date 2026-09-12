@@ -1,5 +1,5 @@
 import { search } from './search'
-import { and, eq, isNull, sql, count, getTableColumns } from 'drizzle-orm'
+import { and, eq, isNull, sql, count, getTableColumns, inArray } from 'drizzle-orm'
 import type { SchoolDatabase } from '../database/database'
 import {
   student,
@@ -14,6 +14,23 @@ import type { StudentData, StudentListInput, GuardianData } from '../../shared/s
 
 export class StudentRepository {
   constructor(private readonly db: SchoolDatabase) {}
+  existingCodes(schoolId: string, codes: string[]) {
+    const found = new Set<string>()
+    for (let i = 0; i < codes.length; i += 500) {
+      for (const row of this.db
+        .select({ code: student.studentCode })
+        .from(student)
+        .where(
+          and(
+            eq(student.schoolId, schoolId),
+            inArray(student.studentCode, codes.slice(i, i + 500)),
+          ),
+        )
+        .all())
+        found.add(row.code)
+    }
+    return found
+  }
   private classroomName(date: string) {
     // Keep the correlated outer ID qualified in single-table projections.
     return sql<

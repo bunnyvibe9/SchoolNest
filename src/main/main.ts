@@ -1,3 +1,4 @@
+import { StudentImportService } from './services/student-import.service'
 import { ExportService } from './services/export.service'
 import { DashboardService } from './services/dashboard.service'
 import { PaymentService } from './services/payment.service'
@@ -65,6 +66,7 @@ if (!app.requestSingleInstanceLock()) {
         auth = new AuthService(new AuthRepository(database.db))
         const services = {
           auth,
+          imports: new StudentImportService(database.db, auth),
           exports: new ExportService(database.db, auth),
           dashboard: new DashboardService(database.db, auth),
           payments: new PaymentService(database.db, auth),
@@ -116,11 +118,14 @@ if (!app.requestSingleInstanceLock()) {
         })
         cleanupIpc = registerIpc(window, origin, services, log)
         window.once('ready-to-show', () => window?.show())
+        window.webContents.on('dom-ready', () => services.imports.clear())
         window.webContents.on('render-process-gone', () => {
+          services.imports.clear()
           auth?.clear()
           log('renderer-exited')
         })
         window.on('closed', () => {
+          services.imports.clear()
           auth?.clear()
           cleanupIpc?.()
           window = undefined
