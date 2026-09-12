@@ -47,6 +47,126 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
+it('persists automatic policy through restart, keeps manual backup available and resumes daily work', async () => {
+  const previous = service.status(1).policy
+  const off = service.savePolicy(1, {
+    enabled: false,
+    expectedUpdatedAt: previous.updatedAt,
+    confirmed: true,
+  })
+  expect(off.updatedAt! > previous.updatedAt!).toBe(true)
+  expect(() =>
+    service.savePolicy(1, {
+      enabled: true,
+      expectedUpdatedAt: previous.updatedAt,
+      confirmed: true,
+    }),
+  ).toThrow()
+  connection.close()
+  connection = openDatabase(join(folder, 'school.db'), resolve('src/main/database/migrations'))
+  auth = new AuthService(new AuthRepository(connection.db))
+  await auth.login(1, setupInput.admin)
+  service = new BackupService(connection.db, connection.sqlite, auth, backups, vi.fn())
+  expect(service.status(1).policy).toEqual(off)
+  await service.daily()
+  expect(service.status(1).total).toBe(0)
+  expect((await service.manual(1)).kind).toBe('manual')
+  service.savePolicy(1, { enabled: true, expectedUpdatedAt: off.updatedAt, confirmed: true })
+  await service.daily()
+  expect(
+    service
+      .status(1)
+      .files.map((file) => file.kind)
+      .sort(),
+  ).toEqual(['automatic', 'manual'])
+  expect(
+    connection.sqlite
+      .prepare("SELECT count(*) AS n FROM audit_log WHERE action='backup.policy.update'")
+      .get(),
+  ).toEqual({ n: 2 })
+})
+it('blocks policy changes during backup and rolls policy/version back on audit failure', async () => {
+  const previous = service.status(1).policy
+  const input = { enabled: false, expectedUpdatedAt: previous.updatedAt, confirmed: true as const }
+  const job = service.manual(1)
+  expect(() => service.savePolicy(1, input)).toThrow()
+  await job
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_policy BEFORE INSERT ON audit_log WHEN NEW.action='backup.policy.update' BEGIN SELECT RAISE(ABORT, 'test'); END",
+  )
+  expect(() => service.savePolicy(1, input)).toThrow()
+  expect(service.status(1).policy).toEqual(previous)
+})
+it('requires school-wide backup and settings grants, strict confirmation and known fields', () => {
+  const input = {
+    enabled: false,
+    expectedUpdatedAt: service.status(1).policy.updatedAt,
+    confirmed: true as const,
+  }
+  expect(() => service.savePolicy(999, input)).toThrow()
+  expect(() => service.savePolicy(1, { ...input, confirmed: false } as never)).toThrow()
+  expect(() => service.savePolicy(1, { ...input, keepCount: 1 } as never)).toThrow()
+  connection.sqlite
+    .prepare("UPDATE role_permission SET scope='assigned' WHERE permission_code='settings.manage'")
+    .run()
+  expect(service.status(1).canManagePolicy).toBe(false)
+  expect(() => service.savePolicy(1, input)).toThrow()
+  connection.sqlite
+    .prepare("UPDATE role_permission SET scope='school' WHERE permission_code='settings.manage'")
+    .run()
+  connection.sqlite
+    .prepare("DELETE FROM role_permission WHERE permission_code='backup.create'")
+    .run()
+  expect(() => service.savePolicy(1, input)).toThrow()
+})
+it('defaults missing or malformed flags to enabled and allows an audited repair', async () => {
+  connection.sqlite
+    .prepare("UPDATE app_setting SET value='BROKEN' WHERE key='backup.enabled'")
+    .run()
+  const invalid = service.status(1).policy
+  expect(invalid).toMatchObject({ enabled: true, invalid: true })
+  await service.daily()
+  expect(service.status(1).total).toBe(1)
+  expect(
+    service.savePolicy(1, { enabled: true, expectedUpdatedAt: invalid.updatedAt, confirmed: true })
+      .invalid,
+  ).toBe(false)
+  connection.sqlite.prepare("DELETE FROM app_setting WHERE key='backup.enabled'").run()
+  expect(service.status(1).policy).toEqual({ enabled: true, invalid: false, updatedAt: null })
+  expect(
+    service.savePolicy(1, { enabled: false, expectedUpdatedAt: null, confirmed: true }).enabled,
+  ).toBe(false)
+})
+it('applies policy on timer ticks and never prunes while automatic backup is disabled', async () => {
+  const now = new Date()
+  // Reinstall: the fixture already installed Date-only timers.
+  vi.useRealTimers()
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(now)
+  let policy = service.status(1).policy
+  policy = service.savePolicy(1, {
+    enabled: false,
+    expectedUpdatedAt: policy.updatedAt,
+    confirmed: true,
+  })
+  service.start()
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(service.status(1).total).toBe(0)
+  policy = service.savePolicy(1, {
+    enabled: true,
+    expectedUpdatedAt: policy.updatedAt,
+    confirmed: true,
+  })
+  await vi.advanceTimersByTimeAsync(60_000)
+  await service.whenIdle()
+  expect(service.status(1).total).toBe(1)
+  service.savePolicy(1, { enabled: false, expectedUpdatedAt: policy.updatedAt, confirmed: true })
+  for (let i = 0; i < 35; i++)
+    writeFileSync(join(backups, `auto-2020-01-01-${1700000000000 + i}-${randomUUID()}.db`), '')
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(service.status(1).total).toBe(36)
+  service.stop()
+})
 it('creates an independently readable single-file snapshot containing live WAL writes', async () => {
   connection.sqlite.prepare('UPDATE school SET name_th=?').run('ข้อมูลใน WAL')
   expect(statSync(join(folder, 'school.db-wal')).size).toBeGreaterThan(0)

@@ -133,6 +133,9 @@ export interface SchoolApi {
     revealSafety(): Promise<AppResult<null>>
   }
   backups: {
+    savePolicy(
+      input: import('../schemas/backup-policy').BackupPolicyInput,
+    ): Promise<AppResult<import('../schemas/backup-policy').BackupPolicy>>
     status(): Promise<AppResult<import('./backup').BackupStatus>>
     create(): Promise<AppResult<import('./backup').BackupFile>>
     reveal(): Promise<AppResult<null>>

@@ -1,3 +1,4 @@
+import { backupPolicySchema } from '../../shared/schemas/backup-policy'
 import { auditListSchema } from '../../shared/schemas/audit'
 import type { AuditService } from '../services/audit.service'
 import { registerRestoreIpc } from './restore.ipc'
@@ -118,6 +119,9 @@ export function registerIpc(
     })
   }
   handle('audit:list', auditListSchema, (input, sender) => services.audit.list(sender, input))
+  handle('backup:save-policy', backupPolicySchema, (input, sender) =>
+    services.backups.savePolicy(sender, input),
+  )
   handle('backup:status', z.undefined(), (_, sender) => services.backups.status(sender))
   handle('backup:create', z.undefined(), (_, sender) => services.backups.manual(sender))
   handle('backup:reveal', z.undefined(), (_, sender) => {

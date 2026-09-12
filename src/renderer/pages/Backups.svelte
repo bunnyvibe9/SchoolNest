@@ -25,6 +25,38 @@
       if (alive) busy = false
     }
   }
+  async function togglePolicy() {
+    if (busy || !status || status.busy || !status.canManagePolicy) return
+    const enabled = status.policy.invalid || !status.policy.enabled
+    if (
+      !window.confirm(
+        enabled
+          ? 'เปิดการสำรองอัตโนมัติหรือไม่? ระบบจะตรวจอีกครั้งภายในหนึ่งนาทีขณะเปิดแอป'
+          : 'ปิดการสำรองอัตโนมัติหรือไม่? ระบบจะไม่สร้างหรือล้างชุดอัตโนมัติจนกว่าจะเปิดอีกครั้ง คุณยังสำรองด้วยตนเองได้',
+      )
+    )
+      return
+    busy = true
+    error = ''
+    notice = ''
+    try {
+      const policy = unwrap(
+        await window.school.backups.savePolicy({
+          enabled,
+          expectedUpdatedAt: status.policy.updatedAt,
+          confirmed: true,
+        }),
+      )
+      if (alive) {
+        status = { ...status, policy }
+        notice = 'บันทึกการสำรองอัตโนมัติแล้ว'
+      }
+    } catch (cause) {
+      if (alive) error = message(cause)
+    } finally {
+      if (alive) busy = false
+    }
+  }
   async function create() {
     if (busy) return
     busy = true
@@ -69,9 +101,32 @@
     <Button variant="default" disabled={busy} onclick={load}>โหลดสถานะใหม่</Button>
     <Button variant="default" onclick={reveal}>แสดงโฟลเดอร์สำรอง</Button>
   </div>
+  {#if status}
+    <div class="row actions">
+      <strong>สำรองอัตโนมัติ: {status.policy.enabled ? 'เปิด' : 'ปิด'}</strong>
+      {#if status.canManagePolicy}<Button
+          variant="default"
+          disabled={busy || status.busy}
+          onclick={togglePolicy}
+        >
+          {status.policy.invalid
+            ? 'ตั้งค่าให้เปิดการสำรองอัตโนมัติ'
+            : status.policy.enabled
+              ? 'ปิดการสำรองอัตโนมัติ'
+              : 'เปิดการสำรองอัตโนมัติ'}
+        </Button>{/if}
+    </div>
+    {#if !status.policy.enabled}<p class="error" role="alert">
+        ปิดการสำรองอัตโนมัติอยู่ กรุณาสำรองด้วยตนเองเป็นประจำเพื่อป้องกันข้อมูลสูญหาย
+      </p>{/if}
+    {#if status.policy.invalid}<p class="error" role="alert">
+        ค่าที่เก็บไว้ไม่ถูกต้อง ระบบจึงเปิดการสำรองอัตโนมัติเพื่อความปลอดภัย กรุณาตั้งค่าใหม่
+      </p>{/if}
+  {/if}
   <p class="muted guidance">
-    สำรองอัตโนมัติวันละครั้งตามเวลาไทยขณะเปิดแอป ตรวจทุกนาทีและทำชดเชยเมื่อเปิดครั้งถัดไป
-    เก็บอัตโนมัติล่าสุด 30 ชุด ไม่ลบชุดที่สำรองด้วยตนเองหรือก่อนอัปเกรด
+    เมื่อเปิดใช้งาน สำรองอัตโนมัติวันละครั้งตามเวลาไทยขณะเปิดแอป
+    ตรวจทุกนาทีและทำชดเชยเมื่อเปิดครั้งถัดไป เก็บอัตโนมัติล่าสุด 30 ชุด
+    ไม่ลบชุดที่สำรองด้วยตนเองหรือก่อนอัปเกรด
   </p>
   <p class="guidance">
     ไฟล์ไม่ได้เข้ารหัสและอยู่ในเครื่องเดียวกัน
@@ -85,7 +140,7 @@
   {#if busy || status?.busy}<p role="status">
       กำลังดำเนินการสำรองหรือโหลดสถานะ กรุณารอและโหลดสถานะใหม่ก่อนปิดหน้าต่าง
     </p>{/if}
-  {#if status?.automaticError}<p role="alert" class="error">
+  {#if status?.automaticError && status.policy.enabled}<p role="alert" class="error">
       สำรองอัตโนมัติไม่สำเร็จ ระบบจะลองใหม่ กรุณาตรวจพื้นที่ดิสก์และสิทธิ์โฟลเดอร์
     </p>{/if}
   {#if status?.retentionError}<p role="alert" class="error">

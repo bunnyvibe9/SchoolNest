@@ -12,6 +12,7 @@ export const schoolApi: SchoolApi = {
     revealSafety: () => ipcRenderer.invoke('restore:reveal-safety'),
   },
   backups: {
+    savePolicy: (input) => ipcRenderer.invoke('backup:save-policy', input),
     status: () => ipcRenderer.invoke('backup:status'),
     create: () => ipcRenderer.invoke('backup:create'),
     reveal: () => ipcRenderer.invoke('backup:reveal'),

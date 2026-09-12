@@ -37,9 +37,35 @@ export async function backupFlow(page: Page, folder: string) {
     snapshot.close()
   }
   expect(existsSync(`${path}-wal`)).toBe(false)
+  page.once('dialog', (dialog) => void dialog.dismiss())
+  await page.getByRole('button', { name: 'ปิดการสำรองอัตโนมัติ', exact: true }).click()
+  expect(await page.evaluate(() => window.school.backups.status())).toMatchObject({
+    success: true,
+    data: { policy: { enabled: true } },
+  })
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: 'ปิดการสำรองอัตโนมัติ', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('ปิดการสำรองอัตโนมัติอยู่')
+  expect(await page.evaluate(() => window.school.backups.status())).toMatchObject({
+    success: true,
+    data: { policy: { enabled: false } },
+  })
+  const live = new DatabaseSync(join(folder, 'school.db'), { readOnly: true })
+  try {
+    expect(live.prepare("SELECT value FROM app_setting WHERE key='backup.enabled'").get()).toEqual({
+      value: 'false',
+    })
+  } finally {
+    live.close()
+  }
   await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
   await page.screenshot({ path: 'test-results/backups-light.png' })
   await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
   await page.screenshot({ path: 'test-results/backups-dark.png' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: 'เปิดการสำรองอัตโนมัติ', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'ปิดการสำรองอัตโนมัติ', exact: true }),
+  ).toBeVisible()
 }

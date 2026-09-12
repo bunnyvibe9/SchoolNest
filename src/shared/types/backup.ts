@@ -5,6 +5,8 @@ export interface BackupFile {
   bytes: number
 }
 export interface BackupStatus {
+  policy: import('../schemas/backup-policy').BackupPolicy
+  canManagePolicy: boolean
   busy: boolean
   files: BackupFile[]
   total: number

@@ -1,4 +1,6 @@
 import type Database from 'better-sqlite3'
+import { BackupPolicyRepository } from '../repositories/backup-policy.repository'
+import { backupPolicySchema, type BackupPolicyInput } from '../../shared/schemas/backup-policy'
 import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -79,11 +81,39 @@ export class BackupService {
     const files = this.files()
     return {
       busy: this.busy,
+      policy: new BackupPolicyRepository(this.db).get(),
+      canManagePolicy: this.auth.canGrant(sender, 'settings.manage', 'school'),
       files: files.slice(0, 50),
       total: files.length,
       automaticError: this.automaticError,
       retentionError: this.retentionError,
     }
+  }
+  savePolicy(sender: number, raw: BackupPolicyInput) {
+    const user = this.authorize(sender)
+    this.auth.authorize(sender, 'settings.manage')
+    const input = backupPolicySchema.parse(raw)
+    if (this.busy)
+      throw new AppError('CONFLICT', 'กรุณารอให้การสำรองที่กำลังทำอยู่เสร็จก่อนเปลี่ยนตั้งค่า')
+    return this.db.transaction(
+      (tx) => {
+        const repository = new BackupPolicyRepository(tx)
+        const previous = repository.get()
+        if (previous.updatedAt !== input.expectedUpdatedAt)
+          throw new AppError('CONFLICT', 'ตั้งค่าถูกแก้ไขแล้ว กรุณาโหลดสถานะใหม่')
+        const result = repository.save(input.enabled)
+        new AuditRepository(tx).append(
+          user.id,
+          'backup.policy.update',
+          'school',
+          user.schoolId,
+          { enabled: previous.enabled, invalid: previous.invalid },
+          { enabled: result.enabled },
+        )
+        return result
+      },
+      { behavior: 'immediate' },
+    )
   }
   directory(sender: number) {
     this.authorize(sender)
@@ -146,6 +176,7 @@ export class BackupService {
   async daily() {
     if (this.busy || !new SystemRepository(this.db).isInitialized()) return
     try {
+      if (!new BackupPolicyRepository(this.db).get().enabled) return
       const schoolId = this.schoolId(),
         prefix = `auto-${schoolDate()}-`
       const today = this.files().filter((file) => file.fileName.startsWith(prefix))

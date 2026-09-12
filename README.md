@@ -90,7 +90,7 @@ Preview shows every row's errors with pagination, an errors-only filter and full
 
 School identity/contact edits require school-wide `school.manage`; reading requires `school.read`. Saves validate all fields, advance optimistic versions even under clock rollback, and audit the complete change atomically. On conflict, the form keeps the draft; **โหลดข้อมูลใหม่** asks before discarding it and loading the latest record. Issued invoice snapshots do not change when school details change.
 
-Current year/semester selection and grading rules remain in their existing validated academic workspaces. Appearance is currently a local renderer preference, not a SQLite-backed school policy. Thai language, Asia/Bangkok dates and daily backup retention of 30 automatic files remain fixed runtime behavior. Seeded `app_setting` keys do not imply editable/effective controls; broader runtime settings are still unfinished.
+Current year/semester selection and grading rules remain in their existing validated academic workspaces. Appearance is currently a local renderer preference, not a SQLite-backed school policy. Thai language, Asia/Bangkok dates and retention of 30 automatic backup files remain fixed runtime behavior. The automatic-backup switch now persists to `backup.enabled` and is effective; other seeded `app_setting` keys do not imply editable controls. Broader runtime settings are still unfinished.
 
 ## Audit history
 
@@ -99,6 +99,8 @@ The audit workspace requires school-wide `audit.read` independently of domain/se
 Migration `0016` stamps school ownership on legacy events only when it can be established. Unresolved events remain stored but hidden. New writes record ownership when the event occurs; unidentified system events and conflicting school targets are rejected. School/time/ID indexing supports stable newest-first pages. Request/prepared events describe intent, not filesystem success. The local database is not a tamper-evident audit ledger.
 
 ## Backup and recovery
+
+Automatic backup defaults to enabled. Changing it requires school-wide `backup.create` and `settings.manage`, explicit confirmation, the current setting version and no backup in progress. The change and audit commit together. Disabling skips daily creation and pruning, but leaves manual/pre-migration backups and restore safety snapshots available. Enabling takes effect at the next one-minute check or launch; it does not force a duplicate backup for the same day. Missing/invalid flag values default to enabled; invalid values show a warning and can be repaired. The policy survives restart and travels with restored snapshots.
 
 The backup workspace creates manual snapshots in `userData/backups` and reveals that managed folder without accepting renderer filesystem paths. It requires school-wide `backup.create` and a completed, single-school database; the copied snapshot's school is checked too. Manual publication rechecks the current user/permission after copying. These are whole-database backups, including user records and password hashes, not permission-filtered exports.
 

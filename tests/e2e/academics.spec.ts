@@ -320,6 +320,15 @@ test('manages academics, attendance, assessments and finalized grades through de
       success: false,
       error: { code: 'FORBIDDEN' },
     })
+    expect(
+      await page.evaluate(() =>
+        window.school.backups.savePolicy({
+          enabled: false,
+          expectedUpdatedAt: null,
+          confirmed: true,
+        }),
+      ),
+    ).toMatchObject({ success: false, error: { code: 'FORBIDDEN' } })
     expect(await page.evaluate(() => window.school.backups.create())).toMatchObject({
       success: false,
       error: { code: 'FORBIDDEN' },
