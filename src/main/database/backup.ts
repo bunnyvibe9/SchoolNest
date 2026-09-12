@@ -31,6 +31,24 @@ export function verifySnapshot(filename: string, schoolId?: string) {
   }
 }
 
+export function finalizeSnapshot(filename: string, schoolId?: string) {
+  chmodSync(filename, 0o600)
+  const snapshot = new Database(filename, { fileMustExist: true })
+  try {
+    snapshot.pragma('synchronous = FULL')
+    snapshot.pragma('journal_mode = DELETE')
+  } finally {
+    snapshot.close()
+  }
+  verifySnapshot(filename, schoolId)
+  const fd = openSync(filename, 'r+')
+  try {
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
 export async function createSnapshot(
   source: Database.Database,
   destination: string,
@@ -45,21 +63,7 @@ export async function createSnapshot(
   const temporary = join(staging, 'snapshot.db')
   try {
     await source.backup(temporary)
-    chmodSync(temporary, 0o600)
-    const snapshot = new Database(temporary, { fileMustExist: true })
-    try {
-      snapshot.pragma('synchronous = FULL')
-      snapshot.pragma('journal_mode = DELETE')
-    } finally {
-      snapshot.close()
-    }
-    verifySnapshot(temporary, schoolId)
-    const fd = openSync(temporary, 'r+')
-    try {
-      fsyncSync(fd)
-    } finally {
-      closeSync(fd)
-    }
+    finalizeSnapshot(temporary, schoolId)
     beforePublish()
     if (existsSync(destination)) throw new Error('BACKUP_DESTINATION_EXISTS')
     renameSync(temporary, destination)

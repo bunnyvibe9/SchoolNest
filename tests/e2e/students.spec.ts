@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 import { studentImportFlow } from './student-import-flow'
 import { backupFlow } from './backup-flow'
+import { interruptedRestoreFixture } from './restore-recovery-fixture'
 test('persists student, shared guardian edits, enrollment, transfer, closure and archival through desktop UI', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-student-ui-'))
   const launch = () =>
@@ -259,6 +260,23 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
         data: { guardians: [], enrollments: [], data: { active: true, gender: 'unspecified' } },
       })
     await backupFlow(page, folder)
+    await app.close()
+    interruptedRestoreFixture(folder)
+    app = await launch()
+    page = await app.firstWindow()
+    await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+    await expect(page.getByRole('button', { name: 'เมนูผู้ใช้' })).toBeVisible()
+    expect(await page.evaluate(() => window.school.system.status())).toMatchObject({
+      success: true,
+      data: { initialized: true, schoolName: setupInput.school.nameTh },
+    })
+    expect(
+      await page.evaluate(() =>
+        window.school.students.findAll({ page: 1, pageSize: 25, search: '00004' }),
+      ),
+    ).toMatchObject({ success: true, data: { total: 2 } })
   } finally {
     await app.close()
     rmSync(folder, { recursive: true, force: true })

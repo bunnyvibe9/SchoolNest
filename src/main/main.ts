@@ -1,3 +1,4 @@
+import { recoverOfflineRestore } from './database/restore-journal'
 import { BackupService } from './services/backup.service'
 import { StudentImportService } from './services/student-import.service'
 import { ExportService } from './services/export.service'
@@ -76,6 +77,7 @@ if (!app.requestSingleInstanceLock()) {
         const migrations = app.isPackaged
           ? join(process.resourcesPath, 'migrations')
           : resolve('src/main/database/migrations')
+        await recoverOfflineRestore(app.getPath('userData'))
         await backupBeforeMigration(filename, migrations, join(app.getPath('userData'), 'backups'))
         database = openDatabase(filename, migrations)
         auth = new AuthService(new AuthRepository(database.db))
