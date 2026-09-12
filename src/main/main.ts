@@ -1,4 +1,5 @@
 import { recoverOfflineRestore } from './database/restore-journal'
+import { RestoreService } from './services/restore.service'
 import { BackupService } from './services/backup.service'
 import { StudentImportService } from './services/student-import.service'
 import { ExportService } from './services/export.service'
@@ -48,14 +49,16 @@ let window: BrowserWindow | undefined
 let cleanupIpc: (() => void) | undefined
 let auth: AuthService | undefined
 let backups: BackupService | undefined
-let waitingForBackup = false
-function waitForBackup(event: Electron.Event) {
-  if (!backups?.busy) return false
+let restores: RestoreService | undefined
+let relaunchScheduled = false
+let waitingForJobs = false
+function waitForJobs(event: Electron.Event) {
+  if (!backups?.busy && !restores?.busy) return false
   event.preventDefault()
-  if (!waitingForBackup) {
-    waitingForBackup = true
-    void backups.whenIdle().then(() => {
-      waitingForBackup = false
+  if (!waitingForJobs) {
+    waitingForJobs = true
+    void Promise.all([backups?.whenIdle(), restores?.whenIdle()]).then(() => {
+      waitingForJobs = false
       app.quit()
     })
   }
@@ -89,8 +92,19 @@ if (!app.requestSingleInstanceLock()) {
           join(app.getPath('userData'), 'backups'),
           log,
         )
+        const maintenance = new IpcMaintenance()
+        restores = new RestoreService(
+          database,
+          auth,
+          backups,
+          maintenance,
+          app.getPath('userData'),
+          migrations,
+          log,
+        )
         const services = {
-          maintenance: new IpcMaintenance(),
+          maintenance,
+          restores,
           auth,
           backups,
           imports: new StudentImportService(database.db, auth),
@@ -132,6 +146,10 @@ if (!app.requestSingleInstanceLock()) {
         })
         secureWindow(window)
         window.webContents.on('will-prevent-unload', (event) => {
+          if (restores?.restartRequired) {
+            event.preventDefault()
+            return
+          }
           if (!window) return
           const choice = dialog.showMessageBoxSync(window, {
             type: 'question',
@@ -145,14 +163,19 @@ if (!app.requestSingleInstanceLock()) {
         })
         cleanupIpc = registerIpc(window, origin, services, log)
         window.once('ready-to-show', () => window?.show())
-        window.webContents.on('dom-ready', () => services.imports.clear())
+        window.webContents.on('dom-ready', () => {
+          services.imports.clear()
+          services.restores.clear()
+        })
         window.webContents.on('render-process-gone', () => {
           services.imports.clear()
+          services.restores.clear()
           auth?.clear()
           log('renderer-exited')
         })
         window.on('closed', () => {
           services.imports.clear()
+          services.restores.clear()
           auth?.clear()
           cleanupIpc?.()
           window = undefined
@@ -171,10 +194,15 @@ if (!app.requestSingleInstanceLock()) {
     })
     .catch(() => app.quit())
   app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', waitForBackup)
+  app.on('before-quit', waitForJobs)
   app.on('will-quit', (event) => {
-    if (waitForBackup(event)) return
+    if (waitForJobs(event)) return
     backups?.stop()
+    restores?.clear()
+    if (restores?.restartRequired && !relaunchScheduled) {
+      relaunchScheduled = true
+      app.relaunch()
+    }
     auth?.clear()
     cleanupIpc?.()
     if (database?.sqlite.open) database.close()

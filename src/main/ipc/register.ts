@@ -1,3 +1,4 @@
+import type { RestoreService } from '../services/restore.service'
 import type { IpcMaintenance } from './maintenance'
 import type { BackupService } from '../services/backup.service'
 import { shell } from 'electron'
@@ -61,6 +62,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    restores: RestoreService
     maintenance: IpcMaintenance
     backups: BackupService
     imports: StudentImportService
@@ -128,6 +130,7 @@ export function registerIpc(
   handle('auth:logout', z.undefined(), (_, senderId) => {
     services.auth.logout(senderId)
     services.imports.clear()
+    services.restores.clear()
     return null
   })
   registerStudentImportIpc(handle, window, services.imports)

@@ -119,6 +119,11 @@ export class AuthService {
       .grants(user.id)
       .some((grant) => grant.code === code && (grant.scope === 'school' || grant.scope === scope))
   }
+  /** Main-only identity for binding staged work; never send this object through IPC. */
+  sessionIdentity(senderId: number): object {
+    this.requireUser(senderId)
+    return this.sessions.get(senderId)!
+  }
   invalidateUser(userId: string) {
     for (const [senderId, session] of this.sessions)
       if (session.userId === userId) this.sessions.delete(senderId)
