@@ -86,6 +86,12 @@ Required headers are `studentCode`, `firstName`, `lastName`; optional headers ma
 
 Preview shows every row's errors with pagination, an errors-only filter and full-field inspection. Duplicate codes within the file or the school (including archived students), invalid fields/dates and insufficient archival permission block the entire batch. The preview belongs to its creator, is held only in Main memory, expires after 15 minutes and is discarded on logout, document reload/window loss or navigation away. Confirmation rechecks current permissions, dates and duplicate codes inside an immediate transaction, then reuses the student service for every creation. Students, individual audits and the batch audit (including created IDs) commit together or roll back together. No guardians, accounts or enrollments are created; existing students are never updated. A used token cannot be submitted again.
 
+## Settings currently supported
+
+School identity/contact edits require school-wide `school.manage`; reading requires `school.read`. Saves validate all fields, advance optimistic versions even under clock rollback, and audit the complete change atomically. On conflict, the form keeps the draft; **โหลดข้อมูลใหม่** asks before discarding it and loading the latest record. Issued invoice snapshots do not change when school details change.
+
+Current year/semester selection and grading rules remain in their existing validated academic workspaces. Appearance is currently a local renderer preference, not a SQLite-backed school policy. Thai language, Asia/Bangkok dates and daily backup retention of 30 automatic files remain fixed runtime behavior. Seeded `app_setting` keys do not imply editable/effective controls; broader runtime settings are still unfinished.
+
 ## Audit history
 
 The audit workspace requires school-wide `audit.read` independently of domain/security management permissions. It provides paginated metadata, literal search, exact-action and user/system filters, and inclusive Thai-date ranges. Main never selects or searches `old_data`/`new_data`; before/after payloads are not exposed over IPC. Usernames are current labels, not historical snapshots.

@@ -31,8 +31,8 @@ export class SchoolService {
           'settings.update',
           'school',
           user.schoolId,
-          { code: previous.code, nameTh: previous.nameTh },
-          { code: input.code, nameTh: input.nameTh },
+          { ...previous },
+          { ...input },
         )
         return repository.findById(user.schoolId)!
       },

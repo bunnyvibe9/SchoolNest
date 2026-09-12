@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { nextVersion } from './version'
 import type { SchoolDatabase } from '../database/database'
 import { school } from '../database/schema/school'
 import type { SchoolUpdateInput } from '../../shared/schemas/school'
@@ -23,7 +24,7 @@ export class SchoolRepository {
   update(id: string, input: Omit<SchoolUpdateInput, 'expectedUpdatedAt'>) {
     this.db
       .update(school)
-      .set({ ...input, updatedAt: new Date().toISOString() })
+      .set({ ...input, updatedAt: nextVersion(school.updatedAt) })
       .where(eq(school.id, id))
       .run()
   }

@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, expect, it } from 'vitest'
+import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -45,6 +45,71 @@ it('updates school and audit together, rejects stale writes and unauthenticated 
   expect(schools.update(1, input).nameTh).toBe(input.nameTh)
   expect(() => schools.update(1, input)).toThrow()
   expect(connection.db.select().from(auditLog).all()).toHaveLength(2)
+})
+it('advances school versions under a frozen/backward clock and audits contact changes', () => {
+  const previous = schools.get(1)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(new Date(previous.updatedAt))
+    const first = schools.update(1, {
+      ...setupInput.school,
+      phone: ' 020000000 ',
+      expectedUpdatedAt: previous.updatedAt,
+    })
+    expect(first.updatedAt > previous.updatedAt).toBe(true)
+    expect(first.phone).toBe('020000000')
+    vi.setSystemTime(new Date(Date.parse(previous.updatedAt) - 86400000))
+    const second = schools.update(1, {
+      ...setupInput.school,
+      email: 'office@example.test',
+      expectedUpdatedAt: first.updatedAt,
+    })
+    expect(second.updatedAt > first.updatedAt).toBe(true)
+    expect(() =>
+      schools.update(1, { ...setupInput.school, expectedUpdatedAt: first.updatedAt }),
+    ).toThrow()
+    const events = connection.db.select().from(auditLog).all()
+    expect(events).toHaveLength(3)
+    const change = events.find((row) => row.newData?.includes('office@example.test'))!
+    expect(JSON.parse(change.oldData!)).toMatchObject({ phone: first.phone, email: first.email })
+    expect(JSON.parse(change.newData!)).toMatchObject({
+      email: second.email,
+      phone: setupInput.school.phone,
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+it('rolls back school fields and version on audit failure and rejects unsupported settings', () => {
+  const previous = schools.get(1)
+  const input = {
+    ...setupInput.school,
+    address: 'ที่อยู่ใหม่',
+    expectedUpdatedAt: previous.updatedAt,
+  }
+  expect(() => schools.update(1, { ...input, timezone: 'UTC' } as never)).toThrow()
+  connection.sqlite.exec(
+    "CREATE TRIGGER reject_school_audit BEFORE INSERT ON audit_log WHEN NEW.action = 'settings.update' BEGIN SELECT RAISE(ABORT, 'test'); END",
+  )
+  expect(() => schools.update(1, input)).toThrow()
+  expect(schools.get(1)).toEqual(previous)
+  expect(connection.db.select().from(auditLog).all()).toHaveLength(1)
+})
+it('requires school-wide school management independently of settings management', () => {
+  const previous = schools.get(1)
+  connection.sqlite
+    .prepare("UPDATE role_permission SET scope='assigned' WHERE permission_code='school.manage'")
+    .run()
+  expect(() =>
+    schools.update(1, { ...setupInput.school, expectedUpdatedAt: previous.updatedAt }),
+  ).toThrow()
+  expect(schools.get(1)).toEqual(previous)
+  connection.sqlite
+    .prepare("DELETE FROM role_permission WHERE permission_code='school.manage'")
+    .run()
+  expect(() =>
+    schools.update(1, { ...setupInput.school, expectedUpdatedAt: previous.updatedAt }),
+  ).toThrow()
 })
 it('paginates users, normalizes username uniqueness and omits password hashes', async () => {
   const role = roles.list(1).find((role) => role.code === 'finance')!

@@ -7,51 +7,74 @@
   import Toast from '../components/ui/Toast.svelte'
   import { schoolUpdateSchema, type SchoolUpdateInput } from '../../shared/schemas/school'
   import { unwrap, message } from '../utils/result'
-  import { dirty } from '../stores/navigation'
+  import { dirty, allowLeave } from '../stores/navigation'
+  import type { SchoolDetails } from '../../shared/schemas/school'
   let { canEdit, onchange }: { canEdit: boolean; onchange: () => Promise<void> } = $props()
   let input = $state<SchoolUpdateInput | null>(null),
     error = $state(''),
     toast = $state(''),
-    pending = $state(false)
-  async function load() {
+    pending = $state(false),
+    alive = true
+  function form(school: SchoolDetails): SchoolUpdateInput {
+    return {
+      code: school.code,
+      nameTh: school.nameTh,
+      nameEn: school.nameEn ?? '',
+      address: school.address ?? '',
+      phone: school.phone ?? '',
+      email: school.email ?? '',
+      expectedUpdatedAt: school.updatedAt,
+    }
+  }
+  async function load(reload = false) {
+    if (pending) return
+    const wasDirty = $dirty
+    if (reload && !allowLeave()) return
+    pending = true
     error = ''
+    toast = ''
     try {
       const school = unwrap(await window.school.school.get())
-      input = {
-        code: school.code,
-        nameTh: school.nameTh,
-        nameEn: school.nameEn ?? '',
-        address: school.address ?? '',
-        phone: school.phone ?? '',
-        email: school.email ?? '',
-        expectedUpdatedAt: school.updatedAt,
-      }
+      if (!alive) return
+      input = form(school)
       dirty.set(false)
     } catch (cause) {
-      error = message(cause)
+      if (alive) {
+        error = message(cause)
+        dirty.set(wasDirty)
+      }
+    } finally {
+      if (alive) pending = false
     }
   }
   async function save(event: SubmitEvent) {
     event.preventDefault()
+    if (pending || !input || !canEdit || !$dirty) return
     pending = true
     error = ''
+    toast = ''
     try {
-      if (!input) return
       const result = unwrap(await window.school.school.update(schoolUpdateSchema.parse(input)))
-      input.expectedUpdatedAt = result.updatedAt
+      if (!alive) return
+      input = form(result)
       dirty.set(false)
       toast = 'บันทึกข้อมูลโรงเรียนแล้ว'
-      await onchange()
+      await onchange().catch((cause) => {
+        if (alive) error = `บันทึกแล้ว แต่โหลดข้อมูลส่วนหัวไม่สำเร็จ: ${message(cause)}`
+      })
     } catch (cause) {
-      error = message(cause)
+      if (alive) error = message(cause)
     } finally {
-      pending = false
+      if (alive) pending = false
     }
   }
   onMount(() => {
     void load()
   })
-  onDestroy(() => dirty.set(false))
+  onDestroy(() => {
+    alive = false
+    dirty.set(false)
+  })
 </script>
 
 <div class="page-header">
@@ -59,10 +82,13 @@
     <h1>ข้อมูลโรงเรียน</h1>
     <p class="muted">จัดการชื่อโรงเรียนและข้อมูลติดต่อ</p>
   </div>
+  {#if input}<Button variant="default" disabled={pending} onclick={() => load(true)}
+      >โหลดข้อมูลใหม่</Button
+    >{/if}
 </div>
 {#if error}<div class="stack">
     <p class="error" role="alert">{error}</p>
-    {#if !input}<Button onclick={load}>ลองอีกครั้ง</Button>{/if}
+    {#if !input}<Button disabled={pending} onclick={() => load()}>ลองอีกครั้ง</Button>{/if}
   </div>{/if}
 {#if input}<form class="stack school-form" onsubmit={save} oninput={() => dirty.set(true)}>
     <fieldset disabled={!canEdit || pending} class="stack">

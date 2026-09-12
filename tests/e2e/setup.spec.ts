@@ -57,6 +57,42 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     await page.getByLabel('ชื่อโรงเรียน (ไทย)').fill('โรงเรียนทดสอบที่แก้ไขแล้ว')
     await page.getByRole('button', { name: 'บันทึกข้อมูลโรงเรียน' }).click()
     await expect(page.getByText('บันทึกข้อมูลโรงเรียนแล้ว', { exact: true })).toBeVisible()
+    await page.getByLabel('โทรศัพท์', { exact: true }).fill('020111111')
+    expect(
+      await page.evaluate(async () => {
+        const result = await window.school.school.get()
+        if (!result.success) throw Error('school unavailable')
+        const school = result.data
+        return window.school.school.update({
+          code: school.code,
+          nameTh: school.nameTh,
+          nameEn: school.nameEn ?? '',
+          address: school.address ?? '',
+          email: school.email ?? '',
+          phone: '020222222',
+          expectedUpdatedAt: school.updatedAt,
+        })
+      }),
+    ).toMatchObject({ success: true })
+    await page.getByRole('button', { name: 'บันทึกข้อมูลโรงเรียน', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('ข้อมูลถูกแก้ไขแล้ว')
+    page.once('dialog', (dialog) => void dialog.dismiss())
+    await page.getByRole('button', { name: 'โหลดข้อมูลใหม่', exact: true }).click()
+    await expect(page.getByLabel('โทรศัพท์', { exact: true })).toHaveValue('020111111')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'โหลดข้อมูลใหม่', exact: true }).click()
+    await expect(page.getByLabel('โทรศัพท์', { exact: true })).toHaveValue('020222222')
+    await expect(
+      page.getByRole('button', { name: 'บันทึกข้อมูลโรงเรียน', exact: true }),
+    ).toBeDisabled()
+    await page.getByLabel('โทรศัพท์', { exact: true }).fill(' 020333333 ')
+    await page.getByRole('button', { name: 'บันทึกข้อมูลโรงเรียน', exact: true }).click()
+    await expect(page.getByLabel('โทรศัพท์', { exact: true })).toHaveValue('020333333')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('light')
+    await page.screenshot({ path: 'test-results/school-settings-light.png' })
+    await page.getByRole('combobox', { name: 'รูปแบบสี' }).selectOption('dark')
+    await page.screenshot({ path: 'test-results/school-settings-dark.png' })
     await page.getByRole('link', { name: 'ผู้ใช้งาน', exact: true }).click()
     await page.getByRole('button', { name: 'เพิ่มผู้ใช้', exact: true }).click()
     const editor = page.getByRole('dialog', { name: 'เพิ่มผู้ใช้' })
@@ -98,9 +134,13 @@ test('sandboxed desktop setup, login and persistent school', async () => {
   }
   const restarted = await launch()
   try {
-    await expect(
-      (await restarted.firstWindow()).getByRole('heading', { name: 'เข้าสู่ระบบ' }),
-    ).toBeVisible()
+    const page = await restarted.firstWindow()
+    await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible()
+    await page.getByLabel('ชื่อผู้ใช้').fill('admin')
+    await page.getByLabel('รหัสผ่าน', { exact: false }).fill('desktop secure password')
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+    await expect(page.getByLabel('ชื่อโรงเรียน (ไทย)')).toHaveValue('โรงเรียนทดสอบที่แก้ไขแล้ว')
+    await expect(page.getByLabel('โทรศัพท์', { exact: true })).toHaveValue('020333333')
   } finally {
     await restarted.close()
     rmSync(folder, { recursive: true, force: true })
