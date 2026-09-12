@@ -1,4 +1,5 @@
 import { recoverOfflineRestore } from './database/restore-journal'
+import { AuditService } from './services/audit.service'
 import { RestoreService } from './services/restore.service'
 import { BackupService } from './services/backup.service'
 import { StudentImportService } from './services/student-import.service'
@@ -103,6 +104,7 @@ if (!app.requestSingleInstanceLock()) {
           log,
         )
         const services = {
+          audit: new AuditService(database.db, auth),
           maintenance,
           restores,
           auth,

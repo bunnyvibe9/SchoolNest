@@ -86,6 +86,12 @@ Required headers are `studentCode`, `firstName`, `lastName`; optional headers ma
 
 Preview shows every row's errors with pagination, an errors-only filter and full-field inspection. Duplicate codes within the file or the school (including archived students), invalid fields/dates and insufficient archival permission block the entire batch. The preview belongs to its creator, is held only in Main memory, expires after 15 minutes and is discarded on logout, document reload/window loss or navigation away. Confirmation rechecks current permissions, dates and duplicate codes inside an immediate transaction, then reuses the student service for every creation. Students, individual audits and the batch audit (including created IDs) commit together or roll back together. No guardians, accounts or enrollments are created; existing students are never updated. A used token cannot be submitted again.
 
+## Audit history
+
+The audit workspace requires school-wide `audit.read` independently of domain/security management permissions. It provides paginated metadata, literal search, exact-action and user/system filters, and inclusive Thai-date ranges. Main never selects or searches `old_data`/`new_data`; before/after payloads are not exposed over IPC. Usernames are current labels, not historical snapshots.
+
+Migration `0016` stamps school ownership on legacy events only when it can be established. Unresolved events remain stored but hidden. New writes record ownership when the event occurs; unidentified system events and conflicting school targets are rejected. School/time/ID indexing supports stable newest-first pages. Request/prepared events describe intent, not filesystem success. The local database is not a tamper-evident audit ledger.
+
 ## Backup and recovery
 
 The backup workspace creates manual snapshots in `userData/backups` and reveals that managed folder without accepting renderer filesystem paths. It requires school-wide `backup.create` and a completed, single-school database; the copied snapshot's school is checked too. Manual publication rechecks the current user/permission after copying. These are whole-database backups, including user records and password hashes, not permission-filtered exports.

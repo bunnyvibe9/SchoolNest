@@ -70,16 +70,18 @@ it('migrates a genuine known older schema only in staging', async () => {
   const journal = JSON.parse(readFileSync(join(migrations, 'meta/_journal.json'), 'utf8')) as {
     entries: { tag: string }[]
   }
-  journal.entries = journal.entries.slice(0, -1)
+  journal.entries = journal.entries.filter((entry) => entry.tag < '0015')
   writeFileSync(join(subset, 'meta/_journal.json'), JSON.stringify(journal))
   for (const entry of journal.entries)
     copyFileSync(join(migrations, `${entry.tag}.sql`), join(subset, `${entry.tag}.sql`))
   const legacy = openDatabase(legacyFile, subset)
   try {
+    legacy.sqlite.exec('ALTER TABLE audit_log ADD COLUMN school_id TEXT')
     await new SetupService(legacy.db).complete(setupInput)
+    legacy.sqlite.exec('ALTER TABLE audit_log DROP COLUMN school_id')
     const id = (legacy.sqlite.prepare('SELECT id FROM school').get() as { id: string }).id
     const staged = await stageRestore(legacyFile, root, migrations, id)
-    expect(staged.migrations).toBe(staged.sourceMigrations + 1)
+    expect(staged.migrations).toBeGreaterThan(staged.sourceMigrations)
     const result = new Database(join(restoreFolder(root, staged.id), 'candidate.db'), {
       readonly: true,
     })

@@ -116,6 +116,11 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  audit: {
+    list(
+      input: import('../schemas/audit').AuditListInput,
+    ): Promise<AppResult<Page<import('../schemas/audit').AuditEntry>>>
+  }
   restores: {
     open(): Promise<AppResult<import('../schemas/restore').RestorePreview | null>>
     discard(token: string): Promise<AppResult<null>>

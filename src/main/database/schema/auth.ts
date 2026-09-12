@@ -82,6 +82,8 @@ export const auditLog = sqliteTable(
   'audit_log',
   {
     id: text('id').primaryKey(),
+    // Nullable only for legacy events whose school cannot be established safely.
+    schoolId: text('school_id').references(() => school.id, { onDelete: 'restrict' }),
     userId: text('user_id').references(() => appUser.id, { onDelete: 'restrict' }),
     action: text('action').notNull(),
     entityType: text('entity_type').notNull(),
@@ -90,5 +92,8 @@ export const auditLog = sqliteTable(
     newData: text('new_data'),
     createdAt: text('created_at').notNull(),
   },
-  (t) => [index('audit_log_created_at').on(t.createdAt)],
+  (t) => [
+    index('audit_log_created_at').on(t.createdAt),
+    index('audit_log_school_created').on(t.schoolId, t.createdAt, t.id),
+  ],
 )

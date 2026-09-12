@@ -186,6 +186,13 @@ export const routes = [
     load: () => import('./pages/Restore.svelte'),
   },
   {
+    path: '/audit',
+    label: 'ประวัติการเปลี่ยนแปลง',
+    permission: 'audit.read',
+    manage: 'audit.read',
+    load: () => import('./pages/Audit.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',

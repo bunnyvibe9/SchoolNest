@@ -31,6 +31,7 @@ it('preserves populated attendance and foreign keys while making the timetable o
   for (const e of journal.entries)
     copyFileSync(join(source, `${e.tag}.sql`), join(old, `${e.tag}.sql`))
   let db = openDatabase(filename, old)
+  db.sqlite.exec('ALTER TABLE audit_log ADD COLUMN school_id TEXT')
   try {
     // Temporary seed compatibility only; remove these before testing the real legacy upgrade.
     db.sqlite.exec(
@@ -108,6 +109,7 @@ it('preserves populated attendance and foreign keys while making the timetable o
         (c) => c.name === 'cancelled_at',
       ),
     ).toBe(false)
+    db.sqlite.exec('ALTER TABLE audit_log DROP COLUMN school_id')
     db.close()
     db = openDatabase(filename, source)
     auth = new AuthService(new AuthRepository(db.db))

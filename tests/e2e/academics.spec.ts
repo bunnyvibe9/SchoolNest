@@ -300,6 +300,14 @@ test('manages academics, attendance, assessments and finalized grades through de
     await expect(page.getByRole('link', { name: 'ภาพรวมโรงเรียน', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'สำรองข้อมูล', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'กู้คืนข้อมูล', exact: true })).toHaveCount(0)
+    await expect(
+      page.getByRole('link', { name: 'ประวัติการเปลี่ยนแปลง', exact: true }),
+    ).toHaveCount(0)
+    expect(
+      await page.evaluate(() =>
+        window.school.audit.list({ page: 1, pageSize: 25, search: '', action: '', actor: 'all' }),
+      ),
+    ).toMatchObject({ success: false, error: { code: 'FORBIDDEN' } })
     expect(await page.evaluate(() => window.school.restores.open())).toMatchObject({
       success: false,
       error: { code: 'FORBIDDEN' },

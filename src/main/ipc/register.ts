@@ -1,3 +1,5 @@
+import { auditListSchema } from '../../shared/schemas/audit'
+import type { AuditService } from '../services/audit.service'
 import { registerRestoreIpc } from './restore.ipc'
 import type { RestoreService } from '../services/restore.service'
 import type { IpcMaintenance } from './maintenance'
@@ -63,6 +65,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    audit: AuditService
     restores: RestoreService
     maintenance: IpcMaintenance
     backups: BackupService
@@ -114,6 +117,7 @@ export function registerIpc(
       }
     })
   }
+  handle('audit:list', auditListSchema, (input, sender) => services.audit.list(sender, input))
   handle('backup:status', z.undefined(), (_, sender) => services.backups.status(sender))
   handle('backup:create', z.undefined(), (_, sender) => services.backups.manual(sender))
   handle('backup:reveal', z.undefined(), (_, sender) => {

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 import { studentImportFlow } from './student-import-flow'
 import { backupFlow } from './backup-flow'
+import { auditFlow } from './audit-flow'
 import { restoreFlow, restoreFailureFlow } from './restore-flow'
 import { interruptedRestoreFixture } from './restore-recovery-fixture'
 test('persists student, shared guardian edits, enrollment, transfer, closure and archival through desktop UI', async () => {
@@ -317,6 +318,10 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
       success: true,
       data: { schoolName: 'ข้อมูลเดิมหลังข้อผิดพลาด' },
     })
+    const auditErrors: string[] = []
+    page.on('pageerror', (error) => auditErrors.push(error.message))
+    await auditFlow(page)
+    expect(auditErrors).toEqual([])
   } finally {
     await app
       .evaluate(({ dialog }) => {

@@ -23,6 +23,8 @@ it('migrates existing employee-only profiles without disabling foreign keys or l
   for (const entry of journal.entries)
     copyFileSync(join(source, `${entry.tag}.sql`), join(old, `${entry.tag}.sql`))
   let db = openDatabase(filename, old)
+  // Temporary compatibility for fixture seeding only; remove before the real upgrade.
+  db.sqlite.exec('ALTER TABLE audit_log ADD COLUMN school_id TEXT')
   try {
     await new SetupService(db.db).complete(setupInput)
     const account = db.db.select().from(appUser).get()!,
@@ -44,6 +46,7 @@ it('migrates existing employee-only profiles without disabling foreign keys or l
     db.sqlite
       .prepare('INSERT INTO user_profile (user_id,employee_id) VALUES (?,?)')
       .run(account.id, employeeId)
+    db.sqlite.exec('ALTER TABLE audit_log DROP COLUMN school_id')
     db.close()
     db = openDatabase(filename, source)
     expect(db.db.select().from(userProfile).get()).toEqual({
