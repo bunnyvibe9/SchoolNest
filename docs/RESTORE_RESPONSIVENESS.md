@@ -2,7 +2,7 @@
 
 ## Reproduce
 
-Run `yarn bench:restore` from the repository root. This opt-in benchmark builds the real Electron app, uses an isolated temporary school, and invokes the actual `restore:open` IPC path. It does not call restore commit or replace an existing school database.
+Run `yarn bench:restore` from the repository root. This opt-in benchmark builds the real Electron app, uses an isolated temporary school, and invokes the actual `restore:open` IPC path. It does not call restore commit or access a real school database. The `--backups` variant below replaces only its stopped temporary fixture.
 
 - Requires at least 4 GiB free in the temporary filesystem.
 - Builds a base snapshot, then adds 0/64/256 MiB of synthetic audit payloads to private copies.
@@ -53,9 +53,45 @@ SCHOOL_TEST_RESTORE_WORKER="$PWD/release/mac-arm64/School Manager.app/Contents/R
 
 This checks ASAR/helper packaging on macOS, not installed-Windows acceptance or a full installed-app smoke test.
 
+## Remaining live-path baseline
+
+Run `yarn bench:restore --backups` for manual creation and retained-safety reveal. This reuses the same sizes, three repetitions and Main heartbeat. Each size is installed only into the benchmark's **stopped temporary school**, then relaunched. Automatic backups are disabled in that synthetic fixture to avoid contaminating measurements. No live primary is copied or replaced.
+
+The safety-reveal case uses deliberately synthetic terminal journal metadata plus a checksummed copy, not an actual restore commit. Its shell action is stubbed. Every manual output is independently checked for DELETE journal mode, integrity, foreign keys and the expected synthetic row count; source and safety hashes must stay unchanged. Reports are written as `.local/benchmarks/backups-*.json`.
+
+With production code at `7c9e793`, the same M4 Max/Electron44.3 host produced this [raw baseline](benchmarks/backups-main-baseline.json):
+
+| File size  | Operation     | Median wall time | Worst Main gap |
+| ---------- | ------------- | ---------------: | -------------: |
+| 0.64 MiB   | Manual backup |          12.0 ms |        15.1 ms |
+| 0.64 MiB   | Safety reveal |           5.3 ms |         6.2 ms |
+| 75.41 MiB  | Manual backup |         197.7 ms |       108.4 ms |
+| 75.41 MiB  | Safety reveal |         142.9 ms |        77.4 ms |
+| 299.74 MiB | Manual backup |         773.6 ms |       362.8 ms |
+| 299.74 MiB | Safety reveal |         593.2 ms |       325.5 ms |
+
+Initial idle maximum was 12.0 ms. Gaps include start/end tails, so operations shorter than the 10 ms interval can report smaller gaps. Both large-file paths exceed the exploratory 100 ms budget. This confirms remaining stalls, not a fix; task #20 tracks offloading them safely.
+
+## Shared validation call map
+
+| Caller                                    | Execution and ordering today                                                                                                        | Measurement status                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `stageRestore`                            | Utility process; pre/post-upgrade finalization                                                                                      | Measured above; isolated                        |
+| `BackupService.manual` → `createSnapshot` | Main: online copy yields, then synchronous finalize/verify/fsync, fresh authorization/audit and rename                              | Actual IPC measured above                       |
+| `BackupService.daily`                     | Main: synchronously scans today's candidate files; otherwise uses the same creation/finalization path                               | Reviewed, not timed here                        |
+| `RestoreService.safety`                   | Main: streaming digest, ticket check, synchronous verification, shell reveal                                                        | Actual IPC measured above with terminal fixture |
+| `RestoreService.commit`                   | Drained Main: candidate verification, candidate audit/finalization, safety snapshot/finalization, close, then intent recording      | Reviewed, not timed here                        |
+| `recordRestoreIntent`                     | Closed primary: candidate and safety verification before durable journal publication                                                | Reviewed, not timed here                        |
+| `recoverOfflineRestore`                   | Before opening SQLite/window: verify target+safety, then installed primary on the healthy path; hashes/layout guards surround moves | Reviewed, not timed here                        |
+| `backupBeforeMigration`                   | Before opening the normal connection/window: same snapshot finalization; also used by Node CLI                                      | Reviewed, not timed here                        |
+
+A normal commit therefore includes five verification calls across its candidate, safety and intent phases; healthy startup recovery includes three more. These are call counts, **not** estimates derived by multiplying the measurements above. Corruption and interrupted layouts follow different paths.
+
+Moving shared checks off Main must retain all validation and filesystem ordering. In particular, newly asynchronous daily verification must belong to backup busy/idle/drain tracking, and safety authorization must be checked again after any new await. Existing files being verified must never be deleted on helper failure. Node CLI and pre-window recovery have different responsiveness requirements from active UI requests.
+
 ## Remaining acceptance work
 
-`finalizeSnapshot`/`verifySnapshot` also have backup, restore-commit and safety-reveal callers. Measure/review those separately; fixing preparation alone is not proof that every large-file operation is responsive.
+Task #19 remains open for actual daily/commit/recovery/startup measurements and broader datasets/storage. Task #20 addresses the two confirmed live-path stalls. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
 
 ## Limits
 

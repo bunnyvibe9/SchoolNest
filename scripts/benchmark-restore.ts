@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   createReadStream,
+  existsSync,
   copyFileSync,
   mkdirSync,
   mkdtempSync,
@@ -16,7 +17,9 @@ import { join, resolve } from 'node:path'
 import { setupInput } from '../tests/fixtures'
 
 // Opt-in, synthetic, warm-cache benchmark of the actual Electron restore:open IPC path.
-// The dialog is stubbed; no restore commit/relaunch or production database is used.
+// Dialog/shell actions are stubbed; no restore commit or production database is used.
+// --backups instead measures manual creation and retained-safety reveal using closed-fixture relaunches.
+const backupsMode = process.argv.includes('--backups')
 const MiB = 1024 * 1024
 const sizes = [0, 64, 256]
 const repeats = 3
@@ -70,9 +73,9 @@ async function main() {
     ),
   )
   env.SCHOOL_TEST_USER_DATA = root
-  const app = await electron.launch({ args: ['.'], env })
+  let app = await electron.launch({ args: ['.'], env })
   try {
-    const page = await app.firstWindow()
+    let page = await app.firstWindow()
     await expect(page.getByRole('heading', { name: 'ยินดีต้อนรับ' })).toBeVisible()
     const setup = await page.evaluate((input) => window.school.setup.complete(input), setupInput)
     if (!setup.success) throw Error(`SETUP_${setup.error.code}`)
@@ -114,13 +117,107 @@ async function main() {
             payload,
             '2026-06-01T00:00:00.000Z',
           )
+        if (backupsMode) db.exec("UPDATE app_setting SET value='false' WHERE key='backup.enabled'")
         db.exec('COMMIT')
       } finally {
         db.close()
       }
       const before = await digest(source)
       const samples = []
+      const safetyId = randomUUID(),
+        safetyFolder = join(root, '.restore', safetyId)
+      if (backupsMode) {
+        await app.close()
+        const primary = join(root, 'school.db')
+        if (['-wal', '-shm', '-journal'].some((suffix) => existsSync(primary + suffix)))
+          throw Error('FIXTURE_REQUIRES_CLOSED_DATABASE')
+        // Only this benchmark's stopped, temporary school is replaced; never copy a live primary.
+        copyFileSync(source, primary)
+        mkdirSync(safetyFolder, { recursive: true, mode: 0o700 })
+        copyFileSync(source, join(safetyFolder, 'safety.db'))
+        // Synthetic terminal metadata only, not a commit/recovery/durability test.
+        writeFileSync(
+          join(root, 'restore-journal.json'),
+          JSON.stringify({
+            version: 1,
+            phase: 'complete',
+            id: safetyId,
+            schoolId: login.data.schoolId,
+            original: await digest(base),
+            candidate: before,
+            safety: before,
+          }),
+          { mode: 0o600 },
+        )
+        app = await electron.launch({ args: ['.'], env })
+        page = await app.firstWindow()
+        await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible()
+        const session = await page.evaluate(
+          (input) => window.school.auth.login(input),
+          setupInput.admin,
+        )
+        if (!session.success || session.data.schoolId !== login.data.schoolId)
+          throw Error('FIXTURE_LOGIN_FAILED')
+        await app.evaluate(({ shell }) => {
+          shell.showItemInFolder = () => {}
+        })
+      }
       for (let run = 0; run < repeats; run++) {
+        if (backupsMode) {
+          await startHeartbeat(app)
+          const created = await page.evaluate(() => window.school.backups.create())
+          const manual = { operation: 'manual-create', ...(await stopHeartbeat(app)) }
+          if (!created.success) throw Error(`BACKUP_${created.error.code}`)
+          const published = join(root, 'backups', created.data.fileName)
+          const snapshot = new DatabaseSync(published, { readOnly: true })
+          try {
+            if (
+              snapshot.prepare('PRAGMA journal_mode').get()?.journal_mode !== 'delete' ||
+              snapshot.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
+              snapshot.prepare('PRAGMA foreign_key_check').all().length
+            )
+              throw Error('PUBLISHED_SNAPSHOT_INVALID')
+            if (
+              snapshot
+                .prepare(
+                  "SELECT count(*) AS count FROM audit_log WHERE action='benchmark.synthetic'",
+                )
+                .get()?.count !== rows
+            )
+              throw Error('PUBLISHED_ROWS_MISSING')
+          } finally {
+            snapshot.close()
+          }
+          samples.push(manual)
+          console.log(
+            JSON.stringify({
+              payloadMiB,
+              fileMiB: created.data.bytes / MiB,
+              run: run + 1,
+              ...manual,
+            }),
+          )
+          rmSync(published)
+          await startHeartbeat(app)
+          const revealed = await page.evaluate(() => window.school.restores.revealSafety())
+          const safety = { operation: 'safety-reveal', ...(await stopHeartbeat(app)) }
+          if (!revealed.success) throw Error(`SAFETY_${revealed.error.code}`)
+          if (
+            (await digest(source)) !== before ||
+            (await digest(join(safetyFolder, 'safety.db'))) !== before
+          )
+            throw Error('SOURCE_CHANGED')
+          samples.push(safety)
+          console.log(
+            JSON.stringify({
+              payloadMiB,
+              fileMiB: statSync(source).size / MiB,
+              run: run + 1,
+              ...safety,
+            }),
+          )
+          continue
+        }
         await app.evaluate(({ dialog }, file) => {
           dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
         }, source)
@@ -149,10 +246,17 @@ async function main() {
       }
       results.push({ payloadMiB, rows, fileMiB: statSync(source).size / MiB, samples })
       rmSync(source)
+      if (backupsMode) {
+        rmSync(join(root, 'restore-journal.json'))
+        rmSync(safetyFolder, { recursive: true })
+      }
     }
     const folder = resolve('.local/benchmarks')
     mkdirSync(folder, { recursive: true })
-    const output = join(folder, `restore-${Date.now()}-${randomUUID()}.json`)
+    const output = join(
+      folder,
+      `${backupsMode ? 'backups' : 'restore'}-${Date.now()}-${randomUUID()}.json`,
+    )
     writeFileSync(
       output,
       JSON.stringify(
@@ -164,8 +268,9 @@ async function main() {
           diagnosticBudgetMs: 100,
           idle,
           results,
-          limitations:
-            'Synthetic audit-heavy warm-cache snapshots; native picker stubbed. Measures Main timer gaps, not peak memory, cold disks, commit/recovery or installed-Windows durability. No restore was committed.',
+          limitations: backupsMode
+            ? 'Actual manual-create and safety-reveal IPC, synthetic audit-heavy warm-cache data. Auto backups disabled in the closed fixture; safety uses synthetic terminal metadata and shell action is stubbed. No commit, startup recovery, daily verification, cold disk or Windows durability claim.'
+            : 'Synthetic audit-heavy warm-cache snapshots; native picker stubbed. Measures Main timer gaps, not peak memory, cold disks, commit/recovery or installed-Windows durability. No restore was committed.',
         },
         null,
         2,
