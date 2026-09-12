@@ -172,6 +172,13 @@ export const routes = [
     load: () => import('./pages/StudentImport.svelte'),
   },
   {
+    path: '/backups',
+    label: 'สำรองข้อมูล',
+    permission: 'backup.create',
+    manage: 'backup.create',
+    load: () => import('./pages/Backups.svelte'),
+  },
+  {
     path: '/settings',
     label: 'ข้อมูลโรงเรียน',
     permission: 'school.read',

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setupInput } from '../fixtures'
 import { studentImportFlow } from './student-import-flow'
+import { backupFlow } from './backup-flow'
 test('persists student, shared guardian edits, enrollment, transfer, closure and archival through desktop UI', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'school-student-ui-'))
   const launch = () =>
@@ -257,6 +258,7 @@ test('persists student, shared guardian edits, enrollment, transfer, closure and
         success: true,
         data: { guardians: [], enrollments: [], data: { active: true, gender: 'unspecified' } },
       })
+    await backupFlow(page, folder)
   } finally {
     await app.close()
     rmSync(folder, { recursive: true, force: true })

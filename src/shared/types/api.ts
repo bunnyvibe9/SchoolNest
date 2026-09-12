@@ -116,6 +116,11 @@ export interface AcademicApi {
   save(input: SaveAcademicInput): Promise<AppResult<AcademicItem>>
 }
 export interface SchoolApi {
+  backups: {
+    status(): Promise<AppResult<import('./backup').BackupStatus>>
+    create(): Promise<AppResult<import('./backup').BackupFile>>
+    reveal(): Promise<AppResult<null>>
+  }
   imports: {
     open(): Promise<AppResult<import('../schemas/student-import').ImportPreview | null>>
     template(): Promise<AppResult<{ fileName: string } | null>>

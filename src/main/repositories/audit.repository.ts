@@ -4,7 +4,7 @@ import { auditLog } from '../database/schema/auth'
 export class AuditRepository {
   constructor(private readonly db: SchoolDatabase) {}
   append(
-    userId: string,
+    userId: string | null,
     action: string,
     entityType: string,
     entityId: string,

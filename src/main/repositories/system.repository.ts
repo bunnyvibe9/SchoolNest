@@ -5,6 +5,14 @@ import { academicYear, semester } from '../database/schema/academic'
 
 export class SystemRepository {
   constructor(private readonly db: SchoolDatabase) {}
+  schoolIds() {
+    return this.db
+      .select({ id: school.id })
+      .from(school)
+      .limit(2)
+      .all()
+      .map((row) => row.id)
+  }
   isInitialized() {
     return (
       this.db.select().from(appSetting).where(eq(appSetting.key, 'setup.completed')).get()

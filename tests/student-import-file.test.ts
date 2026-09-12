@@ -67,6 +67,20 @@ it('rejects formulas, typed numbers/dates, rich text, hidden and multiple worksh
     ).rejects.toThrow()
   }
 })
+it('bounds actual decompressed bytes across archive entries', async () => {
+  const expanded = await JSZip.loadAsync(await encodeExport(sample, 'xlsx'))
+  for (let i = 0; i < 4; i++) expanded.file(`extra-${i}.dat`, Buffer.alloc(13 * 1024 * 1024))
+  await expect(
+    parseStudentImport(
+      await expanded.generateAsync({
+        type: 'nodebuffer',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 1 },
+      }),
+      '.xlsx',
+    ),
+  ).rejects.toThrow('คลายไฟล์')
+})
 it('preflights XML coordinates, merges, DTD, overlapping column ranges and expanded ZIP size', async () => {
   const buffer = await encodeExport(sample, 'xlsx')
   const forged = Buffer.from(buffer)
@@ -81,14 +95,6 @@ it('preflights XML coordinates, merges, DTD, overlapping column ranges and expan
     if (name === 'xl/worksheets/sheet1.xml') forged.writeUInt32LE(1, offset + 24)
   }
   await expect(parseStudentImport(forged, '.xlsx')).rejects.toThrow()
-  const expanded = await JSZip.loadAsync(buffer)
-  for (let i = 0; i < 4; i++) expanded.file(`extra-${i}.dat`, Buffer.alloc(13 * 1024 * 1024))
-  await expect(
-    parseStudentImport(
-      await expanded.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
-      '.xlsx',
-    ),
-  ).rejects.toThrow('คลายไฟล์')
   for (const replacement of [
     '<sheet sheetId="1000000000" name="Data"/>',
     '<sheet sheetId="1" name="__proto__"/>',

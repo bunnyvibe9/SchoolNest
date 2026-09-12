@@ -88,7 +88,13 @@ Preview shows every row's errors with pagination, an errors-only filter and full
 
 ## Backup and recovery
 
-Pre-migration snapshots use SQLite's online backup API, not a live filesystem copy. Automatic/manual backup settings UI, retention and restore workflow are still pending. Never copy only a live WAL database file. Preserve the database and its WAL/SHM files when investigating a failure; contact the administrator rather than deleting them.
+The backup workspace creates manual snapshots in `userData/backups` and reveals that managed folder without accepting renderer filesystem paths. It requires school-wide `backup.create` and a completed, single-school database; the copied snapshot's school is checked too. Manual publication rechecks the current user/permission after copying. These are whole-database backups, including user records and password hashes, not permission-filtered exports.
+
+After setup, automatic backups run once per Asia/Bangkok day while the app is open, with minute checks and catch-up on the next launch. Existing daily files are verified once per process before reuse. Retention keeps 30 automatic snapshots and never removes manual, pre-migration or unknown files. New backups are finalized before pruning; pruning failures retain extra files and show a warning. Automatic failures are reported and retried without stopping the app. The UI lists the latest 50 completed filenames and has explicit refresh rather than session-extending polling.
+
+Manual, automatic and pre-migration snapshots share SQLite's online backup API, private staging, DELETE-journal finalization, integrity/foreign-key checks, file fsync and rename. Ordinary failures clean staging; process termination can leave private `.backup-pending-*` directories for investigation. Operational `backup.request` intent audits precede publication in the live database (automatic requests have a null system actor); the audit is not a filesystem-success guarantee or part of its own snapshot. Shutdown waits for active backup work before closing SQLite. Closing a window/logging out can cancel an unpublished manual backup when its permission recheck fails.
+
+**In-app restore is still pending**, including reauthentication, staged compatibility checks, the maintenance lock, recovery journal and pre-restore safety snapshot. Do not replace a database while the app is running. Never copy only a live WAL database file. Preserve the database and its WAL/SHM files when investigating a failure; contact the administrator rather than deleting them. Keep an additional copy of completed backups on protected external storage: backups on the same disk do not protect against disk loss.
 
 The database and snapshots are **not encrypted**. Protect the OS account and backup directory, and use BitLocker/FileVault. A local login cannot defend against someone with filesystem or administrator access. Technical logs rotate in `userData/logs`.
 

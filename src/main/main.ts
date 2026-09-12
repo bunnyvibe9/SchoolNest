@@ -1,3 +1,4 @@
+import { BackupService } from './services/backup.service'
 import { StudentImportService } from './services/student-import.service'
 import { ExportService } from './services/export.service'
 import { DashboardService } from './services/dashboard.service'
@@ -44,6 +45,20 @@ let database: ReturnType<typeof openDatabase> | undefined
 let window: BrowserWindow | undefined
 let cleanupIpc: (() => void) | undefined
 let auth: AuthService | undefined
+let backups: BackupService | undefined
+let waitingForBackup = false
+function waitForBackup(event: Electron.Event) {
+  if (!backups?.busy) return false
+  event.preventDefault()
+  if (!waitingForBackup) {
+    waitingForBackup = true
+    void backups.whenIdle().then(() => {
+      waitingForBackup = false
+      app.quit()
+    })
+  }
+  return true
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -64,8 +79,16 @@ if (!app.requestSingleInstanceLock()) {
         await backupBeforeMigration(filename, migrations, join(app.getPath('userData'), 'backups'))
         database = openDatabase(filename, migrations)
         auth = new AuthService(new AuthRepository(database.db))
+        backups = new BackupService(
+          database.db,
+          database.sqlite,
+          auth,
+          join(app.getPath('userData'), 'backups'),
+          log,
+        )
         const services = {
           auth,
+          backups,
           imports: new StudentImportService(database.db, auth),
           exports: new ExportService(database.db, auth),
           dashboard: new DashboardService(database.db, auth),
@@ -132,6 +155,7 @@ if (!app.requestSingleInstanceLock()) {
         })
         await window.loadURL(devUrl ?? 'app://school/index.html')
         log('application-ready')
+        backups.start()
       } catch (error) {
         log('startup-failed', error)
         dialog.showErrorBox(
@@ -143,7 +167,10 @@ if (!app.requestSingleInstanceLock()) {
     })
     .catch(() => app.quit())
   app.on('window-all-closed', () => app.quit())
-  app.on('will-quit', () => {
+  app.on('before-quit', waitForBackup)
+  app.on('will-quit', (event) => {
+    if (waitForBackup(event)) return
+    backups?.stop()
     auth?.clear()
     cleanupIpc?.()
     if (database?.sqlite.open) database.close()

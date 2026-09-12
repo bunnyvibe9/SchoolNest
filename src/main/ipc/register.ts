@@ -1,3 +1,5 @@
+import type { BackupService } from '../services/backup.service'
+import { shell } from 'electron'
 import { registerStudentImportIpc } from './student-import.ipc'
 import type { StudentImportService } from '../services/student-import.service'
 import { registerExportIpc } from './export.ipc'
@@ -58,6 +60,7 @@ export function registerIpc(
   window: BrowserWindow,
   origin: string,
   services: {
+    backups: BackupService
     imports: StudentImportService
     exports: ExportService
     dashboard: DashboardService
@@ -104,6 +107,12 @@ export function registerIpc(
       }
     })
   }
+  handle('backup:status', z.undefined(), (_, sender) => services.backups.status(sender))
+  handle('backup:create', z.undefined(), (_, sender) => services.backups.manual(sender))
+  handle('backup:reveal', z.undefined(), (_, sender) => {
+    shell.showItemInFolder(services.backups.directory(sender))
+    return null
+  })
   handle('dashboard:summary', z.undefined(), (_, sender) => services.dashboard.summary(sender))
   handle('system:status', z.undefined(), () => services.system.status())
   handle('setup:complete', setupSchema, async (payload) => {

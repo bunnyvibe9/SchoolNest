@@ -1,0 +1,195 @@
+import type Database from 'better-sqlite3'
+import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import type { SchoolDatabase } from '../database/database'
+import { createSnapshot, verifySnapshot } from '../database/backup'
+import { SystemRepository } from '../repositories/system.repository'
+import { AuditRepository } from '../repositories/audit.repository'
+import type { AuthService } from './auth.service'
+import { schoolDate } from './enrollment-rules'
+import { AppError } from '../utils/errors'
+import type { BackupFile, BackupStatus } from '../../shared/types/backup'
+
+const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+const pattern = new RegExp(
+  `^(auto-\\d{4}-\\d{2}-\\d{2}|manual|pre-migration)-(-?\\d{1,16})-${uuid}\\.db$`,
+)
+export class BackupService {
+  private job?: Promise<BackupFile>
+  private timer?: NodeJS.Timeout
+  private checkedDaily?: string
+  private automaticError = false
+  private retentionError = false
+  constructor(
+    private readonly db: SchoolDatabase,
+    private readonly source: Database.Database,
+    private readonly auth: AuthService,
+    private readonly folder: string,
+    private readonly log: (event: string, error?: unknown) => void,
+  ) {}
+  get busy() {
+    return !!this.job
+  }
+  async whenIdle() {
+    try {
+      await this.job
+    } catch {
+      /* The caller already reports the failure. */
+    }
+  }
+  private schoolId() {
+    const repository = new SystemRepository(this.db),
+      ids = repository.schoolIds()
+    if (!repository.isInitialized() || ids.length !== 1)
+      throw new AppError('CONFLICT', 'ฐานข้อมูลต้องตั้งค่าโรงเรียนเดียวก่อนสำรอง')
+    return ids[0]!
+  }
+  private authorize(sender: number) {
+    const { user } = this.auth.authorize(sender, 'backup.create')
+    if (this.schoolId() !== user.schoolId)
+      throw new AppError('FORBIDDEN', 'โรงเรียนไม่ตรงกับฐานข้อมูล')
+    return user
+  }
+  private files(): BackupFile[] {
+    mkdirSync(this.folder, { recursive: true, mode: 0o700 })
+    // ponytail: scan the managed folder; index metadata if manual snapshot volume becomes slow.
+    return readdirSync(this.folder, { withFileTypes: true })
+      .flatMap((entry) => {
+        const match = pattern.exec(entry.name)
+        if (!entry.isFile() || !match) return []
+        const created = new Date(Number(match[2]))
+        if (!Number.isFinite(created.getTime())) return []
+        const info = statSync(join(this.folder, entry.name))
+        return [
+          {
+            fileName: entry.name,
+            kind: (match[1]!.startsWith('auto-') ? 'automatic' : match[1]) as BackupFile['kind'],
+            createdAt: created.toISOString(),
+            bytes: info.size,
+          },
+        ]
+      })
+      .sort(
+        (a, b) => b.createdAt.localeCompare(a.createdAt) || b.fileName.localeCompare(a.fileName),
+      )
+  }
+  status(sender: number): BackupStatus {
+    this.authorize(sender)
+    const files = this.files()
+    return {
+      busy: this.busy,
+      files: files.slice(0, 50),
+      total: files.length,
+      automaticError: this.automaticError,
+      retentionError: this.retentionError,
+    }
+  }
+  directory(sender: number) {
+    this.authorize(sender)
+    mkdirSync(this.folder, { recursive: true, mode: 0o700 })
+    return this.folder
+  }
+  private async run(
+    kind: 'automatic' | 'manual',
+    schoolId: string,
+    beforePublish: (fileName: string) => void,
+  ) {
+    if (this.job) throw new AppError('CONFLICT', 'กำลังสำรองข้อมูล กรุณารอให้เสร็จ')
+    const fileName = `${kind === 'automatic' ? `auto-${schoolDate()}` : 'manual'}-${Date.now()}-${randomUUID()}.db`
+    this.job = createSnapshot(
+      this.source,
+      join(this.folder, fileName),
+      () => {
+        if (this.schoolId() !== schoolId)
+          throw new AppError('CONFLICT', 'โรงเรียนเปลี่ยนระหว่างสำรอง')
+        beforePublish(fileName)
+      },
+      schoolId,
+    ).then(() => ({
+      fileName,
+      kind,
+      createdAt: new Date(Number(pattern.exec(fileName)![2])).toISOString(),
+      bytes: statSync(join(this.folder, fileName)).size,
+    }))
+    try {
+      return await this.job
+    } finally {
+      this.job = undefined
+    }
+  }
+  manual(sender: number) {
+    const user = this.authorize(sender)
+    return this.run('manual', user.schoolId, (fileName) => {
+      const current = this.authorize(sender)
+      if (current.id !== user.id) throw new AppError('FORBIDDEN', 'ผู้ใช้เปลี่ยนระหว่างสำรอง')
+      new AuditRepository(this.db).append(
+        user.id,
+        'backup.request',
+        'school',
+        user.schoolId,
+        null,
+        { kind: 'manual', fileName },
+      )
+    })
+  }
+  private prune(keep: string) {
+    try {
+      const old = this.files().filter((item) => item.kind === 'automatic' && item.fileName !== keep)
+      for (const item of old.slice(29)) unlinkSync(join(this.folder, item.fileName))
+      this.retentionError = false
+    } catch (error) {
+      this.retentionError = true
+      this.log('backup.retention-failed', error)
+    }
+  }
+  async daily() {
+    if (this.busy || !new SystemRepository(this.db).isInitialized()) return
+    try {
+      const schoolId = this.schoolId(),
+        prefix = `auto-${schoolDate()}-`
+      const today = this.files().filter((file) => file.fileName.startsWith(prefix))
+      for (const file of today) {
+        if (this.checkedDaily === file.fileName) {
+          this.automaticError = false
+          this.prune(file.fileName)
+          return
+        }
+        try {
+          verifySnapshot(join(this.folder, file.fileName), schoolId)
+        } catch {
+          continue
+        }
+        this.checkedDaily = file.fileName
+        this.automaticError = false
+        this.prune(file.fileName)
+        return
+      }
+      const file = await this.run('automatic', schoolId, (fileName) => {
+        new AuditRepository(this.db).append(null, 'backup.request', 'school', schoolId, null, {
+          kind: 'automatic',
+          fileName,
+        })
+      })
+      this.checkedDaily = file.fileName
+      this.automaticError = false
+      // Always keep this publication, even if the OS clock moved backwards.
+      this.prune(file.fileName)
+    } catch (error) {
+      this.automaticError = true
+      throw error
+    }
+  }
+  start() {
+    if (this.timer) return
+    const tick = () => {
+      void this.daily().catch((error) => this.log('backup.automatic-failed', error))
+    }
+    tick()
+    this.timer = setInterval(tick, 60_000).unref()
+  }
+  stop() {
+    clearInterval(this.timer)
+    this.timer = undefined
+  }
+}
