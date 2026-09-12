@@ -1,3 +1,4 @@
+import { captureLoginDiagnostics } from './login-diagnostics'
 import { timetableExceptionsFlow } from './timetable-exceptions-flow'
 import { gradesFlow, openGrades, assertGradeRevisions } from './grades-flow'
 import { test, expect, _electron as electron } from '@playwright/test'
@@ -22,10 +23,16 @@ test('manages academics, attendance, assessments and finalized grades through de
       await page.evaluate((input) => window.school.setup.complete(input), setupInput),
     ).toMatchObject({ success: true })
     await page.reload()
-    await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
-    await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
-    await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
-    await page.getByRole('link', { name: 'ครู', exact: true }).click()
+    try {
+      await page.getByLabel('ชื่อผู้ใช้').fill(setupInput.admin.username)
+      await page.getByLabel('รหัสผ่าน', { exact: false }).fill(setupInput.admin.password)
+      await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+      // Bound this checkpoint so diagnostics run before the whole test deadline.
+      await page.getByRole('link', { name: 'ครู', exact: true }).click({ timeout: 5000 })
+    } catch (cause) {
+      await captureLoginDiagnostics(page, test.info(), folder)
+      throw cause
+    }
     await page.getByRole('button', { name: 'เพิ่มครู', exact: true }).click()
     let dialog = page.getByRole('dialog')
     await dialog.getByLabel('รหัสบุคลากร').fill('T001')

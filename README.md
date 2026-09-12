@@ -36,6 +36,12 @@ yarn dist:win
 
 `dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
 
+### Login reliability investigation
+
+An earlier intermittent first-login timeout remains unresolved. Reproduce with `yarn test:e2e tests/e2e/login-stability.spec.ts --repeat-each=10` (100 login/reload cycles). The original academics scenario also captures failures. These checks use isolated synthetic data, no login retries, and a five-second post-login navigation checkpoint so diagnostics run before the test deadline.
+
+`test-results/` contains real `login-state.json` and bounded sanitized log files, written before fixture cleanup and attached to the report. State includes input presence/validity—not input values, database contents or IPC payloads. The focused test verifies the saved artifact contains no fixture password. Copy failed-run artifacts before rerunning: Playwright recreates its output directory. Passing repetitions do not establish a root cause or close the release gate.
+
 ## Database and migrations
 
 Production: `school.db` in Electron's `userData` folder. Development: `.local/development/school.db` (also the development `userData`). Tests use temporary directories. UUIDs are application-generated v4 TEXT; timestamps are UTC ISO 8601; school business dates are Gregorian `YYYY-MM-DD`.
