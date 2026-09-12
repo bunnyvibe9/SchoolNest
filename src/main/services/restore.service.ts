@@ -2,7 +2,13 @@ import { rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { openDatabase } from '../database/database'
-import { createSnapshot, finalizeSnapshot, verifySnapshot } from '../database/backup'
+import {
+  createSnapshot,
+  finalizeSnapshot,
+  verifySnapshot,
+  localSnapshotFiles,
+  type SnapshotFiles,
+} from '../database/backup'
 import {
   fileDigest,
   restoreFolder,
@@ -50,6 +56,7 @@ export class RestoreService {
     private readonly migrations: string,
     private readonly log: (event: string, error?: unknown) => void,
     private readonly stage: typeof stageRestore,
+    private readonly snapshotFiles: SnapshotFiles = localSnapshotFiles,
   ) {}
   get busy() {
     return !!this.job
@@ -172,19 +179,22 @@ export class RestoreService {
     return journal?.schoolId === ticket.schoolId ? { id: journal.id, phase: journal.phase } : null
   }
   async safety(sender: number) {
-    const ticket = this.authorize(sender),
-      journal = readRestoreJournal(this.root)
-    if (!journal || journal.schoolId !== ticket.schoolId)
-      throw new AppError('CONFLICT', 'ไม่พบชุดกู้คืนของโรงเรียนนี้')
-    const path = join(restoreFolder(this.root, journal.id), 'safety.db')
-    if ((await fileDigest(path)) !== journal.safety)
-      throw new AppError(
-        'CONFLICT',
-        'สำเนาก่อนกู้คืนเปลี่ยนหรือเสียหาย กรุณาเก็บไฟล์และติดต่อผู้ดูแล',
-      )
-    this.check(sender, ticket)
-    verifySnapshot(path, ticket.schoolId)
-    return path
+    return this.run(async () => {
+      const ticket = this.authorize(sender),
+        journal = readRestoreJournal(this.root)
+      if (!journal || journal.schoolId !== ticket.schoolId)
+        throw new AppError('CONFLICT', 'ไม่พบชุดกู้คืนของโรงเรียนนี้')
+      const path = join(restoreFolder(this.root, journal.id), 'safety.db')
+      if ((await fileDigest(path)) !== journal.safety)
+        throw new AppError(
+          'CONFLICT',
+          'สำเนาก่อนกู้คืนเปลี่ยนหรือเสียหาย กรุณาเก็บไฟล์และติดต่อผู้ดูแล',
+        )
+      this.check(sender, ticket)
+      await this.snapshotFiles.verify(path, ticket.schoolId)
+      this.check(sender, ticket)
+      return path
+    })
   }
   discard(sender: number, raw: { token: string }) {
     this.available()

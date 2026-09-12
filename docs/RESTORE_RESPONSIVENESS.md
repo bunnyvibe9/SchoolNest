@@ -70,16 +70,37 @@ With production code at `7c9e793`, the same M4 Max/Electron44.3 host produced th
 | 299.74 MiB | Manual backup |         773.6 ms |       362.8 ms |
 | 299.74 MiB | Safety reveal |         593.2 ms |       325.5 ms |
 
-Initial idle maximum was 12.0 ms. Gaps include start/end tails, so operations shorter than the 10 ms interval can report smaller gaps. Both large-file paths exceed the exploratory 100 ms budget. This confirms remaining stalls, not a fix; task #20 tracks offloading them safely.
+Initial idle maximum was 12.0 ms. Gaps include start/end tails, so operations shorter than the 10 ms interval can report smaller gaps. Both large-file paths exceed the exploratory 100 ms budget. This was the baseline for task #20; the changes below address these live-path stalls.
+
+## After live snapshot isolation
+
+Task #20 reuses the helper for typed `verify` and `finalize` operations. Manual and automatic publication keep the online copy on its owning connection, await unchanged verification/fsync in the helper, then reauthorize/audit and rename in Main. Existing verify targets are never deleted by the helper transport. A failed helper is not treated as a corrupt daily snapshot and cannot trigger replacement or pruning.
+
+The entire daily check/create/prune operation now belongs to `busy`/`whenIdle`; duplicate ticks, manual backups and policy changes cannot overlap verification. Stopping the timer does not abandon a running job. Safety reveal also belongs to restore busy/idle tracking, rechecks the exact session after verification, and is awaited on shutdown.
+
+The unchanged benchmark on the same host produced these [measurements](benchmarks/backups-utility-process.json):
+
+| File size  | Operation     | Median wall time | Worst Main gap |
+| ---------- | ------------- | ---------------: | -------------: |
+| 0.64 MiB   | Manual backup |         125.8 ms |        15.1 ms |
+| 0.64 MiB   | Safety reveal |         116.6 ms |        12.1 ms |
+| 75.41 MiB  | Manual backup |         315.8 ms |        28.1 ms |
+| 75.41 MiB  | Safety reveal |         257.2 ms |        12.7 ms |
+| 299.73 MiB | Manual backup |         877.0 ms |        31.8 ms |
+| 299.73 MiB | Safety reveal |         714.6 ms |        13.4 ms |
+
+Initial idle maximum was 12.2 ms. Responsiveness improved, not throughput: process startup adds latency. Safety hashing remains streaming in Main; RSS is not a total-memory or leak measurement. Actual daily timing is still separate work even though its verification implementation now uses the helper.
+
+Tests hold finalization/verification to check busy/idle, stop/drain, post-await logout denial and no publication after revocation. They also cover helper failure without replacement/pruning or deletion of existing targets. Real Electron kills a finalizer, verifies no publication or pending-file leak, then creates successfully. The updated helper passes the unsigned macOS ASAR smoke described above; restore preparation and existing installation/recovery tests also pass.
 
 ## Shared validation call map
 
 | Caller                                    | Execution and ordering today                                                                                                        | Measurement status                              |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `stageRestore`                            | Utility process; pre/post-upgrade finalization                                                                                      | Measured above; isolated                        |
-| `BackupService.manual` → `createSnapshot` | Main: online copy yields, then synchronous finalize/verify/fsync, fresh authorization/audit and rename                              | Actual IPC measured above                       |
-| `BackupService.daily`                     | Main: synchronously scans today's candidate files; otherwise uses the same creation/finalization path                               | Reviewed, not timed here                        |
-| `RestoreService.safety`                   | Main: streaming digest, ticket check, synchronous verification, shell reveal                                                        | Actual IPC measured above with terminal fixture |
+| `BackupService.manual` → `createSnapshot` | Main online copy yields; helper finalize/verify/fsync completes before Main authorization/audit and rename                          | Actual IPC measured above                       |
+| `BackupService.daily`                     | Main metadata scan; helper verifies today's files or finalizes creation; whole operation tracked as busy                            | Reviewed, not timed here                        |
+| `RestoreService.safety`                   | Main streaming digest, helper verification, fresh ticket check and shell reveal; whole operation tracked as busy                    | Actual IPC measured above with terminal fixture |
 | `RestoreService.commit`                   | Drained Main: candidate verification, candidate audit/finalization, safety snapshot/finalization, close, then intent recording      | Reviewed, not timed here                        |
 | `recordRestoreIntent`                     | Closed primary: candidate and safety verification before durable journal publication                                                | Reviewed, not timed here                        |
 | `recoverOfflineRestore`                   | Before opening SQLite/window: verify target+safety, then installed primary on the healthy path; hashes/layout guards surround moves | Reviewed, not timed here                        |
@@ -91,7 +112,7 @@ Moving shared checks off Main must retain all validation and filesystem ordering
 
 ## Remaining acceptance work
 
-Task #19 remains open for actual daily/commit/recovery/startup measurements and broader datasets/storage. Task #20 addresses the two confirmed live-path stalls. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
+Task #19 remains open for actual daily/commit/recovery/startup measurements and broader datasets/storage. Task #20 has addressed the two measured live-path stalls without changing commit or offline recovery execution. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
 
 ## Limits
 

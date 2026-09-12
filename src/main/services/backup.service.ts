@@ -5,7 +5,7 @@ import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { SchoolDatabase } from '../database/database'
-import { createSnapshot, verifySnapshot } from '../database/backup'
+import { createSnapshot, localSnapshotFiles, type SnapshotFiles } from '../database/backup'
 import { SystemRepository } from '../repositories/system.repository'
 import { AuditRepository } from '../repositories/audit.repository'
 import type { AuthService } from './auth.service'
@@ -18,7 +18,7 @@ const pattern = new RegExp(
   `^(auto-\\d{4}-\\d{2}-\\d{2}|manual|pre-migration)-(-?\\d{1,16})-${uuid}\\.db$`,
 )
 export class BackupService {
-  private job?: Promise<BackupFile>
+  private job?: Promise<unknown>
   private timer?: NodeJS.Timeout
   private checkedDaily?: string
   private automaticError = false
@@ -29,6 +29,7 @@ export class BackupService {
     private readonly auth: AuthService,
     private readonly folder: string,
     private readonly log: (event: string, error?: unknown) => void,
+    private readonly snapshotFiles: SnapshotFiles = localSnapshotFiles,
   ) {}
   get busy() {
     return !!this.job
@@ -120,14 +121,23 @@ export class BackupService {
     mkdirSync(this.folder, { recursive: true, mode: 0o700 })
     return this.folder
   }
-  private async run(
+  private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.job) throw new AppError('CONFLICT', 'กำลังสำรองข้อมูล กรุณารอให้เสร็จ')
+    const job = Promise.resolve().then(operation)
+    this.job = job
+    try {
+      return await job
+    } finally {
+      this.job = undefined
+    }
+  }
+  private async create(
     kind: 'automatic' | 'manual',
     schoolId: string,
     beforePublish: (fileName: string) => void,
   ) {
-    if (this.job) throw new AppError('CONFLICT', 'กำลังสำรองข้อมูล กรุณารอให้เสร็จ')
     const fileName = `${kind === 'automatic' ? `auto-${schoolDate()}` : 'manual'}-${Date.now()}-${randomUUID()}.db`
-    this.job = createSnapshot(
+    await createSnapshot(
       this.source,
       join(this.folder, fileName),
       () => {
@@ -136,32 +146,31 @@ export class BackupService {
         beforePublish(fileName)
       },
       schoolId,
-    ).then(() => ({
+      this.snapshotFiles.finalize,
+    )
+    return {
       fileName,
       kind,
       createdAt: new Date(Number(pattern.exec(fileName)![2])).toISOString(),
       bytes: statSync(join(this.folder, fileName)).size,
-    }))
-    try {
-      return await this.job
-    } finally {
-      this.job = undefined
     }
   }
   manual(sender: number) {
     const user = this.authorize(sender)
-    return this.run('manual', user.schoolId, (fileName) => {
-      const current = this.authorize(sender)
-      if (current.id !== user.id) throw new AppError('FORBIDDEN', 'ผู้ใช้เปลี่ยนระหว่างสำรอง')
-      new AuditRepository(this.db).append(
-        user.id,
-        'backup.request',
-        'school',
-        user.schoolId,
-        null,
-        { kind: 'manual', fileName },
-      )
-    })
+    return this.exclusive(() =>
+      this.create('manual', user.schoolId, (fileName) => {
+        const current = this.authorize(sender)
+        if (current.id !== user.id) throw new AppError('FORBIDDEN', 'ผู้ใช้เปลี่ยนระหว่างสำรอง')
+        new AuditRepository(this.db).append(
+          user.id,
+          'backup.request',
+          'school',
+          user.schoolId,
+          null,
+          { kind: 'manual', fileName },
+        )
+      }),
+    )
   }
   private prune(keep: string) {
     try {
@@ -175,6 +184,9 @@ export class BackupService {
   }
   async daily() {
     if (this.busy || !new SystemRepository(this.db).isInitialized()) return
+    return this.exclusive(() => this.checkDaily())
+  }
+  private async checkDaily() {
     try {
       if (!new BackupPolicyRepository(this.db).get().enabled) return
       const schoolId = this.schoolId(),
@@ -187,16 +199,26 @@ export class BackupService {
           return
         }
         try {
-          verifySnapshot(join(this.folder, file.fileName), schoolId)
-        } catch {
+          await this.snapshotFiles.verify(join(this.folder, file.fileName), schoolId)
+        } catch (error) {
+          // A helper failure is not corruption and must not trigger replacement/pruning.
+          if (
+            typeof error === 'object' &&
+            error &&
+            'code' in error &&
+            String(error.code).startsWith('RESTORE_WORKER_')
+          )
+            throw error
           continue
         }
+        if (this.schoolId() !== schoolId)
+          throw new AppError('CONFLICT', 'โรงเรียนเปลี่ยนระหว่างสำรอง')
         this.checkedDaily = file.fileName
         this.automaticError = false
         this.prune(file.fileName)
         return
       }
-      const file = await this.run('automatic', schoolId, (fileName) => {
+      const file = await this.create('automatic', schoolId, (fileName) => {
         new AuditRepository(this.db).append(null, 'backup.request', 'school', schoolId, null, {
           kind: 'automatic',
           fileName,

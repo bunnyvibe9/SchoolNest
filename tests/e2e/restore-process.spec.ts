@@ -103,9 +103,32 @@ test('reaps a killed restore helper, rejects invalid input and can prepare again
       await page.evaluate((token) => window.school.restores.discard(token), preview.data.token),
     ).toMatchObject({ success: true })
     expect(readdirSync(join(root, '.restore'))).toEqual([])
+    const before = await page.evaluate(() => window.school.backups.status())
+    if (!before.success) throw Error('Expected backup status')
+    await app.evaluate(({ utilityProcess }) => {
+      const original = utilityProcess.fork
+      utilityProcess.fork = (...args) => {
+        utilityProcess.fork = original
+        const child = original(...args)
+        child.once('spawn', () => child.kill())
+        return child
+      }
+    })
+    expect(await page.evaluate(() => window.school.backups.create())).toMatchObject({
+      success: false,
+      error: { code: 'INTERNAL_ERROR' },
+    })
+    const failed = await page.evaluate(() => window.school.backups.status())
+    expect(failed).toMatchObject({ success: true, data: { busy: false, total: before.data.total } })
     expect(
-      (await app.evaluate(({ app }) => app.getAppMetrics())).filter(
-        (metric) => metric.name === 'School restore preparation',
+      readdirSync(join(root, 'backups')).some((name) => name.startsWith('.backup-pending-')),
+    ).toBe(false)
+    expect(await page.evaluate(() => window.school.backups.create())).toMatchObject({
+      success: true,
+    })
+    expect(
+      (await app.evaluate(({ app }) => app.getAppMetrics())).filter((metric) =>
+        ['School restore preparation', 'School snapshot validation'].includes(metric.name ?? ''),
       ),
     ).toEqual([])
     expect(await page.evaluate(() => window.school.auth.current())).toMatchObject({

@@ -14,6 +14,7 @@ import { SetupService } from '../src/main/services/setup.service'
 import { recoverOfflineRestore } from '../src/main/database/restore-journal'
 import { restoreFolder, stageRestore } from '../src/main/database/restore-stage'
 import { setupInput } from './fixtures'
+import { localSnapshotFiles } from '../src/main/database/backup'
 let root: string,
   connection: ReturnType<typeof openDatabase>,
   auth: AuthService,
@@ -323,6 +324,9 @@ it('checks the retained safety fingerprint before revealing it after a restart',
       join(root, 'backups'),
       () => {},
     )
+    const entered = signal(),
+      release = signal()
+    let held = false
     const next = new RestoreService(
       current,
       nextAuth,
@@ -332,9 +336,36 @@ it('checks the retained safety fingerprint before revealing it after a restart',
       migrations,
       () => {},
       stageRestore,
+      {
+        ...localSnapshotFiles,
+        async verify(file, schoolId) {
+          await localSnapshotFiles.verify(file, schoolId)
+          if (held) {
+            entered.done()
+            await release.ready
+          }
+        },
+      },
     )
     const path = join(restoreFolder(root, staged.token), 'safety.db')
     expect(await next.safety(1)).toBe(path)
+    held = true
+    const revealing = next.safety(1)
+    const rejected = expect(revealing).rejects.toHaveProperty('code', 'UNAUTHENTICATED')
+    await entered.ready
+    expect(next.busy).toBe(true)
+    let idle = false
+    const waiting = next.whenIdle().then(() => {
+      idle = true
+    })
+    await Promise.resolve()
+    expect(idle).toBe(false)
+    nextAuth.logout(1)
+    release.done()
+    await rejected
+    await waiting
+    expect(next.busy).toBe(false)
+    await nextAuth.login(1, setupInput.admin)
     const safety = new Database(path)
     try {
       safety.prepare('UPDATE school SET name_th=?').run('modified but valid SQLite')

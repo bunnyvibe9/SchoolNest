@@ -1,0 +1,199 @@
+{
+  "capturedAt": "2026-09-12T21:04:10.961Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "versions": {
+      "node": "24.20.0",
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.8",
+      "brotli": "1.2.0",
+      "cldr": "48.0",
+      "icu": "78.2",
+      "llhttp": "9.4.3",
+      "merve": "1.2.2",
+      "modules": "149",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "openssl": "0.0.0",
+      "simdjson": "4.6.6",
+      "simdutf": "7.7.0",
+      "sqlite": "3.53.4",
+      "tz": "2025c",
+      "undici": "7.29.0",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "15.2.124.19-electron.0",
+      "zlib": "1.3.2.1-motley",
+      "zstd": "1.6.0",
+      "electron": "44.3.0",
+      "chrome": "152.0.7977.78"
+    }
+  },
+  "cpu": "Apple M4 Max",
+  "intervalMs": 10,
+  "diagnosticBudgetMs": 100,
+  "idle": {
+    "durationMs": 253.12404200000014,
+    "maxGapMs": 12.209875000000011,
+    "ticks": 21,
+    "rssAfterMiB": 220.28125
+  },
+  "results": [
+    {
+      "payloadMiB": 0,
+      "rows": 0,
+      "fileMiB": 0.63671875,
+      "samples": [
+        {
+          "operation": "manual-create",
+          "durationMs": 126.82145800000012,
+          "maxGapMs": 12.108249999999998,
+          "ticks": 10,
+          "rssAfterMiB": 217.40625
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 117.20291600000019,
+          "maxGapMs": 12.091374999999971,
+          "ticks": 10,
+          "rssAfterMiB": 218.25
+        },
+        {
+          "operation": "manual-create",
+          "durationMs": 122.88791700000002,
+          "maxGapMs": 15.08854099999985,
+          "ticks": 10,
+          "rssAfterMiB": 218.484375
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 116.57370800000012,
+          "maxGapMs": 12.08804199999986,
+          "ticks": 9,
+          "rssAfterMiB": 219.3125
+        },
+        {
+          "operation": "manual-create",
+          "durationMs": 125.84229099999993,
+          "maxGapMs": 12.335124999999834,
+          "ticks": 10,
+          "rssAfterMiB": 219.421875
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 115.76608400000009,
+          "maxGapMs": 12.148084000000154,
+          "ticks": 9,
+          "rssAfterMiB": 220.234375
+        }
+      ]
+    },
+    {
+      "payloadMiB": 64,
+      "rows": 16273,
+      "fileMiB": 75.4140625,
+      "samples": [
+        {
+          "operation": "manual-create",
+          "durationMs": 320.00258400000007,
+          "maxGapMs": 25.729916000000003,
+          "ticks": 27,
+          "rssAfterMiB": 251.234375
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 254.3878749999999,
+          "maxGapMs": 12.114291999999978,
+          "ticks": 22,
+          "rssAfterMiB": 302.078125
+        },
+        {
+          "operation": "manual-create",
+          "durationMs": 306.98091699999986,
+          "maxGapMs": 28.133000000000038,
+          "ticks": 25,
+          "rssAfterMiB": 302.203125
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 257.21137499999986,
+          "maxGapMs": 12.475625000000036,
+          "ticks": 23,
+          "rssAfterMiB": 359.515625
+        },
+        {
+          "operation": "manual-create",
+          "durationMs": 315.76449999999977,
+          "maxGapMs": 24.482666999999765,
+          "ticks": 27,
+          "rssAfterMiB": 359.734375
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 260.46187499999996,
+          "maxGapMs": 12.734834000000319,
+          "ticks": 22,
+          "rssAfterMiB": 366.875
+        }
+      ]
+    },
+    {
+      "payloadMiB": 256,
+      "rows": 65092,
+      "fileMiB": 299.734375,
+      "samples": [
+        {
+          "operation": "manual-create",
+          "durationMs": 868.8619590000001,
+          "maxGapMs": 22.616709000000128,
+          "ticks": 79,
+          "rssAfterMiB": 250.921875
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 710.5973749999998,
+          "maxGapMs": 12.109332999999879,
+          "ticks": 64,
+          "rssAfterMiB": 399
+        },
+        {
+          "operation": "manual-create",
+          "durationMs": 877.9226250000002,
+          "maxGapMs": 26.22937499999989,
+          "ticks": 79,
+          "rssAfterMiB": 399.109375
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 714.6134999999995,
+          "maxGapMs": 12.131542000000081,
+          "ticks": 64,
+          "rssAfterMiB": 432.09375
+        },
+        {
+          "operation": "manual-create",
+          "durationMs": 877.0308340000001,
+          "maxGapMs": 31.815582999999606,
+          "ticks": 79,
+          "rssAfterMiB": 432.109375
+        },
+        {
+          "operation": "safety-reveal",
+          "durationMs": 734.4367920000004,
+          "maxGapMs": 13.363499999999476,
+          "ticks": 66,
+          "rssAfterMiB": 478.171875
+        }
+      ]
+    }
+  ],
+  "limitations": "Actual manual-create and safety-reveal IPC, synthetic audit-heavy warm-cache data. Auto backups disabled in the closed fixture; safety uses synthetic terminal metadata and shell action is stubbed. No commit, startup recovery, daily verification, cold disk or Windows durability claim."
+}

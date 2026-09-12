@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { openDatabase } from '../src/main/database/database'
-import { createSnapshot, verifySnapshot } from '../src/main/database/backup'
+import { createSnapshot, verifySnapshot, localSnapshotFiles } from '../src/main/database/backup'
 import { BackupService } from '../src/main/services/backup.service'
 import { SetupService } from '../src/main/services/setup.service'
 import { AuthService } from '../src/main/services/auth.service'
@@ -323,3 +323,98 @@ it.each([undefined, 'assigned', 'own'] as (Scope | undefined)[])(
     expect(existsSync(backups)).toBe(false)
   },
 )
+
+function signal() {
+  let done!: () => void
+  const ready = new Promise<void>((resolve) => {
+    done = resolve
+  })
+  return { ready, done }
+}
+it('keeps finalization busy through exit and reauthorizes before publishing', async () => {
+  const entered = signal(),
+    release = signal()
+  service = new BackupService(connection.db, connection.sqlite, auth, backups, vi.fn(), {
+    ...localSnapshotFiles,
+    async finalize(file, schoolId) {
+      await localSnapshotFiles.finalize(file, schoolId)
+      entered.done()
+      await release.ready
+    },
+  })
+  const pending = service.manual(1)
+  const rejected = expect(pending).rejects.toMatchObject({ code: 'UNAUTHENTICATED' })
+  await entered.ready
+  let idle = false
+  const waiting = service.whenIdle().then(() => {
+    idle = true
+  })
+  await Promise.resolve()
+  expect(idle).toBe(false)
+  expect(service.busy).toBe(true)
+  auth.logout(1)
+  release.done()
+  await rejected
+  await waiting
+  expect(service.busy).toBe(false)
+  expect(readdirSync(backups)).toEqual([])
+  expect(
+    connection.sqlite
+      .prepare("SELECT count(*) AS n FROM audit_log WHERE action='backup.request'")
+      .get(),
+  ).toEqual({ n: 0 })
+})
+it('tracks daily verification in busy/idle, blocks overlap and awaits it after stop', async () => {
+  await service.daily()
+  const entered = signal(),
+    release = signal()
+  const verify = vi.fn(async (file: string, schoolId?: string) => {
+    entered.done()
+    await release.ready
+    await localSnapshotFiles.verify(file, schoolId)
+  })
+  service = new BackupService(connection.db, connection.sqlite, auth, backups, vi.fn(), {
+    ...localSnapshotFiles,
+    verify,
+  })
+  const pending = service.daily()
+  await entered.ready
+  expect(service.busy).toBe(true)
+  await expect(service.manual(1)).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(() =>
+    service.savePolicy(1, {
+      enabled: false,
+      expectedUpdatedAt: service.status(1).policy.updatedAt,
+      confirmed: true,
+    }),
+  ).toThrow()
+  await service.daily()
+  expect(verify).toHaveBeenCalledTimes(1)
+  service.stop()
+  let idle = false
+  const waiting = service.whenIdle().then(() => {
+    idle = true
+  })
+  await Promise.resolve()
+  expect(idle).toBe(false)
+  release.done()
+  await pending
+  await waiting
+  expect(service.status(1)).toMatchObject({ busy: false, total: 1, automaticError: false })
+})
+it('does not treat helper failure as corruption or publish/prune after it', async () => {
+  await service.daily()
+  const existing = readdirSync(backups)
+  const finalize = vi.fn(localSnapshotFiles.finalize)
+  service = new BackupService(connection.db, connection.sqlite, auth, backups, vi.fn(), {
+    finalize,
+    async verify() {
+      throw Object.assign(Error('RESTORE_WORKER_EXIT'), { code: 'RESTORE_WORKER_EXIT' })
+    },
+  })
+  await expect(service.daily()).rejects.toHaveProperty('code', 'RESTORE_WORKER_EXIT')
+  await service.whenIdle()
+  expect(service.status(1)).toMatchObject({ busy: false, total: 1, automaticError: true })
+  expect(finalize).not.toHaveBeenCalled()
+  expect(readdirSync(backups)).toEqual(existing)
+})
