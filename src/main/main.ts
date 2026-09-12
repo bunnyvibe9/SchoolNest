@@ -1,3 +1,4 @@
+import { stageRestoreInUtility } from './database/restore-process'
 import { recoverOfflineRestore } from './database/restore-journal'
 import { AppearanceService } from './services/appearance.service'
 import { AuditService } from './services/audit.service'
@@ -103,6 +104,7 @@ if (!app.requestSingleInstanceLock()) {
           app.getPath('userData'),
           migrations,
           log,
+          stageRestoreInUtility,
         )
         const services = {
           appearance: new AppearanceService(database.db, auth),

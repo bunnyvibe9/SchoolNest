@@ -12,7 +12,7 @@ import { RestoreService } from '../src/main/services/restore.service'
 import { IpcMaintenance } from '../src/main/ipc/maintenance'
 import { SetupService } from '../src/main/services/setup.service'
 import { recoverOfflineRestore } from '../src/main/database/restore-journal'
-import { restoreFolder } from '../src/main/database/restore-stage'
+import { restoreFolder, stageRestore } from '../src/main/database/restore-stage'
 import { setupInput } from './fixtures'
 let root: string,
   connection: ReturnType<typeof openDatabase>,
@@ -35,7 +35,16 @@ beforeEach(async () => {
     () => {},
   )
   gate = new IpcMaintenance()
-  service = new RestoreService(connection, auth, backups, gate, root, migrations, () => {})
+  service = new RestoreService(
+    connection,
+    auth,
+    backups,
+    gate,
+    root,
+    migrations,
+    () => {},
+    stageRestore,
+  )
 })
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -322,6 +331,7 @@ it('checks the retained safety fingerprint before revealing it after a restart',
       root,
       migrations,
       () => {},
+      stageRestore,
     )
     const path = join(restoreFolder(root, staged.token), 'safety.db')
     expect(await next.safety(1)).toBe(path)

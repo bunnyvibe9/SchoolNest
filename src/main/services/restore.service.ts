@@ -6,7 +6,7 @@ import { createSnapshot, finalizeSnapshot, verifySnapshot } from '../database/ba
 import {
   fileDigest,
   restoreFolder,
-  stageRestore,
+  type stageRestore,
   type StagedRestore,
 } from '../database/restore-stage'
 import { readRestoreJournal, recordRestoreIntent } from '../database/restore-journal'
@@ -49,6 +49,7 @@ export class RestoreService {
     private readonly root: string,
     private readonly migrations: string,
     private readonly log: (event: string, error?: unknown) => void,
+    private readonly stage: typeof stageRestore,
   ) {}
   get busy() {
     return !!this.job
@@ -128,7 +129,7 @@ export class RestoreService {
   prepare(sender: number, ticket: Ticket, sourceFile: string): Promise<RestorePreview> {
     return this.run(async () => {
       this.check(sender, ticket)
-      const staged = await stageRestore(sourceFile, this.root, this.migrations, ticket.schoolId)
+      const staged = await this.stage(sourceFile, this.root, this.migrations, ticket.schoolId)
       try {
         this.check(sender, ticket)
         const preview = {

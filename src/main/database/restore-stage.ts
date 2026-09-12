@@ -78,17 +78,16 @@ export interface StagedRestore {
   migrations: number
 }
 
-// ponytail: SQLite validation is synchronous; move staging to a utility process if large backups stall Main.
 /** Prepares only a private copy. It never migrates or replaces the selected/original database. */
 export async function stageRestore(
   sourceFile: string,
   root: string,
   migrationsFolder: string,
   schoolId: string,
+  id: string = randomUUID(),
 ): Promise<StagedRestore> {
   z.uuid().parse(schoolId)
-  const id = randomUUID(),
-    folder = restoreFolder(root, id),
+  const folder = restoreFolder(root, id),
     candidateFile = join(folder, 'candidate.db')
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   let source: Database.Database | undefined, candidate: Database.Database | undefined

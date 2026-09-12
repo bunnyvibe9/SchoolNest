@@ -36,7 +36,7 @@ yarn dist:win
 
 `dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
 
-For opt-in large-file measurements, run `yarn bench:restore`. It uses isolated synthetic snapshots and never commits a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Main preparation stalls are measured and remain a release blocker.
+For opt-in large-file measurements, run `yarn bench:restore`. It uses isolated synthetic snapshots and never commits a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Preparation now runs in an Electron utility process with unchanged validation; remaining backup/commit/recovery paths and installed Windows still require acceptance.
 
 ### Login reliability investigation
 

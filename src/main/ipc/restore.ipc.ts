@@ -39,6 +39,8 @@ export function registerRestoreIpc(
         return preview
       } catch (error) {
         const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : ''
+        // A crashed/timed-out helper is not evidence that the selected file is invalid.
+        if (code.startsWith('RESTORE_WORKER_')) throw error
         if (code.startsWith('RESTORE_') || code.startsWith('BACKUP_') || code === 'SQLITE_NOTADB')
           throw new AppError(
             'VALIDATION_ERROR',

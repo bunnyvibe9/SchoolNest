@@ -7,8 +7,15 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: { main: resolve('src/main/main.ts') },
-        output: { format: 'cjs', entryFileNames: '[name].cjs' },
+        input: {
+          main: resolve('src/main/main.ts'),
+          'restore-worker': resolve('src/main/database/restore-worker.ts'),
+        },
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].cjs',
+          chunkFileNames: 'chunks/[name]-[hash].cjs',
+        },
       },
     },
   },
