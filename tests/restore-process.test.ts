@@ -5,7 +5,11 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 const fork = vi.hoisted(() => vi.fn())
 vi.mock('electron', () => ({ utilityProcess: { fork } }))
-import { stageRestoreInUtility, snapshotFilesInUtility } from '../src/main/database/restore-process'
+import {
+  stageRestoreInUtility,
+  snapshotFilesInUtility,
+  recordRestoreIntentInUtility,
+} from '../src/main/database/restore-process'
 const schoolId = '00000000-0000-4000-8000-000000000001'
 let root: string,
   child: EventEmitter & { postMessage: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }
@@ -95,6 +99,25 @@ it.each(['verify', 'finalize'] as const)(
     expect(readFileSync(file, 'utf8')).toBe('preserve')
   },
 )
+it('preserves post-close recovery files when intent exits unsuccessfully after a reply', async () => {
+  const file = join(root, 'restore-journal.json')
+  writeFileSync(file, 'preserve durable intent')
+  const staged = {
+    id: schoolId,
+    schoolId,
+    digest: 'a'.repeat(64),
+    sourceMigrations: 17,
+    migrations: 17,
+  }
+  const pending = recordRestoreIntentInUtility(root, staged)
+  const rejected = expect(pending).rejects.toHaveProperty('code', 'RESTORE_WORKER_EXIT')
+  child.emit('spawn')
+  expect(child.postMessage).toHaveBeenCalledWith({ operation: 'intent', root, staged })
+  child.emit('message', { ok: true, result: null })
+  child.emit('exit', 1)
+  await rejected
+  expect(readFileSync(file, 'utf8')).toBe('preserve durable intent')
+})
 it('rejects a stage-shaped response to a verify request', async () => {
   const pending = snapshotFilesInUtility.verify(join(root, 'existing.db'), schoolId)
   const rejected = expect(pending).rejects.toHaveProperty('code', 'RESTORE_WORKER_PROTOCOL_ERROR')

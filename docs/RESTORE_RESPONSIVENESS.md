@@ -97,7 +97,7 @@ Tests hold finalization/verification to check busy/idle, stop/drain, post-await 
 
 Run `yarn bench:restore --commit`. This mode **does commit restores**, but only against the script's newly created temporary school. It cannot be combined with `--backups`; unknown flags are rejected. It uses the same synthetic size matrix and three cycles per size. Both the current database and candidate contain the large dataset; the current school receives a distinct marker through its normal update API after preview.
 
-The real commit IPC performs reauthentication, drain, candidate audit/finalization, safety creation, connection close and intent publication. Native confirmation is stubbed to accept. Quit is briefly held so the completed IPC's Main heartbeat can be captured, then restored for real shutdown. Relaunch is suppressed and a new process is launched by the supervisor. The commit service and startup recovery code run unchanged; the application generates the recovery journal.
+The real commit IPC performs reauthentication, drain, candidate audit/finalization, safety creation, connection close and intent publication. Native confirmation is stubbed to accept. Quit is briefly held so the completed IPC's Main heartbeat can be captured, then restored for real shutdown. Relaunch is suppressed and a new process is launched by the supervisor. The benchmark does not replace the commit/recovery algorithms; the application generates the recovery journal. Timing wrappers run only in the benchmark's owned process.
 
 Before shutdown, the script checks the actual `prepared` journal ID/school and all three recorded hashes, candidate data and latest safety marker. After normal startup it requires a `complete` journal, usable restored credentials, the installed candidate's name/row count/integrity/foreign keys, the original marker and exact original hash in `previous.db`, unchanged safety hash, and an unchanged selected source. Completed fixture cycles are removed by test-only teardown; that cleanup is not an operator recovery procedure.
 
@@ -113,6 +113,24 @@ Initial idle maximum was 11.2 ms. All nine commits and healthy recovery cycles p
 
 Startup timing is external wall time from replacement launch until the login heading is visible, **before submitting credentials**. It includes process launch, recovery, database open and renderer initialization. It is neither a recovery-only duration nor a Main heartbeat measurement. Startup Main gaps, abnormal/crash recovery, large outstanding WAL, pre-migration work, cold/slow storage and installed Windows remain unmeasured by this run.
 
+## Commit filesystem isolation (#21, partial)
+
+A second [pre-change phase run](benchmarks/commit-phase-baseline.json) wrapped Main's exported verify/finalize/open functions, SQLite close and fsync calls. At ~300MiB, individual verification/finalization calls took roughly330–341ms; database open was about3ms and close under3ms in the sampled cycle. This justified moving scans, not weakening them. Export wrappers do not intercept internal lexical calls (notably safety finalization), and nested durations are inclusive—do not sum them as a complete phase breakdown.
+
+Commit now reuses utility verification/finalization for candidate and safety files. Main rechecks the exact ticket after new candidate awaits and before publication/close. Candidate audit/open/close stay on Main. After the primary closes and sessions clear, an `intent` helper runs the **unchanged** journal algorithm, including both verifications, hashes, sidecar/layout checks and fsync ordering. It never moves the primary. Main waits for acknowledged child exit; any post-close failure retains the maintenance lock and every recovery file, including a journal that may already have been published.
+
+The [post-change run](benchmarks/commit-files-utility.json) uses the same fixture strategy and nine real commit/startup cycles:
+
+| File size | Median commit wall time | Worst Main gap | Median launch-to-login-screen |
+| --------- | ----------------------: | -------------: | ----------------------------: |
+| 0.64MiB   |                 791.1ms |        142.3ms |                       731.9ms |
+| 75.43MiB  |               1,610.9ms |        144.6ms |                     1,157.2ms |
+| 299.73MiB |               4,130.8ms |        141.7ms |                     2,494.2ms |
+
+The large-file gap improved from660.1ms in the original baseline (709.5ms in the phase run) to141.7ms. Extra helper startup increases wall time, especially for tiny files; this is responsiveness work, not a throughput win. All nine data-preservation and normal recovery checks still passed. Controller tests additionally cover logout during candidate verify/finalize and helper failure after actual durable journal publication, retaining files/lock and completing recovery. Transport tests cover nonzero exit after a success reply without deleting the journal. Existing Electron fault/relaunch flows and the ASAR stage/finalizer smoke pass; the ASAR smoke is not an installed-app or abnormal-intent-kill test.
+
+**The100ms budget is still unmet.** Additional bounded hooks record interval gaps and synchronous time inside `crypto.scrypt` dispatch, without recording arguments/results. All nine remaining large gaps start at the initial heartbeat; scrypt dispatch itself took136.7–141.5ms in this Electron44.3 runtime despite its callback API. #24 tracks investigating and safely isolating password derivation across its callers. No password algorithm, parameters, hash format, backoff, session rules or login implementation changed here; this does **not** explain or fix the earlier five-second login timeout. Gap records are capped at100, phase records at1,000; end-tail delay remains included in the maximum but not the interval list. Helper execution is not timed by Main wrappers.
+
 ## Shared validation call map
 
 | Caller                                    | Execution and ordering today                                                                                                        | Measurement status                              |
@@ -121,8 +139,8 @@ Startup timing is external wall time from replacement launch until the login hea
 | `BackupService.manual` → `createSnapshot` | Main online copy yields; helper finalize/verify/fsync completes before Main authorization/audit and rename                          | Actual IPC measured above                       |
 | `BackupService.daily`                     | Main metadata scan; helper verifies today's files or finalizes creation; whole operation tracked as busy                            | Reviewed, not timed here                        |
 | `RestoreService.safety`                   | Main streaming digest, helper verification, fresh ticket check and shell reveal; whole operation tracked as busy                    | Actual IPC measured above with terminal fixture |
-| `RestoreService.commit`                   | Drained Main: candidate verification, candidate audit/finalization, safety snapshot/finalization, close, then intent recording      | Actual IPC aggregate measured above             |
-| `recordRestoreIntent`                     | Closed primary: candidate and safety verification before durable journal publication                                                | Included in commit, not separately timed        |
+| `RestoreService.commit`                   | Drained Main: candidate audit and online safety copy; utility verification/finalization; Main close, then utility intent            | Actual IPC aggregate measured above             |
+| `recordRestoreIntent`                     | Utility after Main closes primary: candidate/safety verification and durable journal publication; CLI default stays local           | Scans profiled before isolation; same algorithm |
 | `recoverOfflineRestore`                   | Before opening SQLite/window: verify target+safety, then installed primary on the healthy path; hashes/layout guards surround moves | Healthy startup aggregate wall time only        |
 | `backupBeforeMigration`                   | Before opening the normal connection/window: same snapshot finalization; also used by Node CLI                                      | Reviewed, not timed here                        |
 
@@ -132,8 +150,8 @@ Moving shared checks off Main must retain all validation and filesystem ordering
 
 ## Remaining acceptance work
 
-Task #19 has now measured real commit and healthy supervised recovery cycles as described above. It remains open for actual daily checks, startup phase/Main-gap measurements, abnormal recovery, large outstanding WAL, pre-migration work and broader/cold datasets. Task #20 addressed the two earlier live-path stalls; #21 now tracks confirmed commit stalls. Commit and offline recovery execution are unchanged by this benchmark. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
+Task #19 has now measured real commit and healthy supervised recovery cycles as described above. It remains open for actual daily checks, startup phase/Main-gap measurements, abnormal recovery, large outstanding WAL, pre-migration work and broader/cold datasets. Task #20 addressed the two earlier live-path stalls; #21 now tracks confirmed commit stalls. Commit filesystem execution is now isolated as above; offline startup recovery stays local. #21 remains partial because #24's measured password-dispatch stall still exceeds the budget. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
 
 ## Limits
 
-This is an audit-heavy, warm-cache workload on one fast macOS machine. Timer gaps include scheduling delay; they do not identify the cost of each internal validation step. Wall time includes IPC and the stubbed picker. RSS is sampled after each run, not peak memory and not evidence of a leak. Cold/slow disks, broader school datasets, commit/recovery, crash durability and installed Windows remain separate acceptance work.
+This is an audit-heavy, warm-cache workload on one fast macOS machine. Timer gaps include scheduling delay; bounded phase wrappers add limited attribution, not complete CPU or child-process profiling. Wall time includes IPC and the stubbed picker. RSS is sampled after each run, not peak memory and not evidence of a leak. Cold/slow disks, broader school datasets, abnormal commit/recovery, crash durability and installed Windows/macOS remain separate acceptance work.

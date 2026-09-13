@@ -1,0 +1,425 @@
+{
+  "capturedAt": "2026-09-13T08:52:59.437Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "versions": {
+      "node": "24.20.0",
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.8",
+      "brotli": "1.2.0",
+      "cldr": "48.0",
+      "icu": "78.2",
+      "llhttp": "9.4.3",
+      "merve": "1.2.2",
+      "modules": "149",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "openssl": "0.0.0",
+      "simdjson": "4.6.6",
+      "simdutf": "7.7.0",
+      "sqlite": "3.53.4",
+      "tz": "2025c",
+      "undici": "7.29.0",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "15.2.124.19-electron.0",
+      "zlib": "1.3.2.1-motley",
+      "zstd": "1.6.0",
+      "electron": "44.3.0",
+      "chrome": "152.0.7977.78"
+    }
+  },
+  "cpu": "Apple M4 Max",
+  "intervalMs": 10,
+  "diagnosticBudgetMs": 100,
+  "idle": {
+    "durationMs": 252.40445799999998,
+    "maxGapMs": 11.148541000000023,
+    "ticks": 22,
+    "gaps": [],
+    "rssAfterMiB": 221.921875
+  },
+  "results": [
+    {
+      "payloadMiB": 0,
+      "rows": 0,
+      "fileMiB": 0.63671875,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 788.996666,
+          "maxGapMs": 141.39191600000004,
+          "ticks": 60,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 141.39191600000004
+            }
+          ],
+          "rssAfterMiB": 224.34375,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 137.83120899999994,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.717041999999992,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5364170000000286,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.9396249999999782,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 742.7960830000002
+        },
+        {
+          "operation": "commit",
+          "durationMs": 791.078583,
+          "maxGapMs": 140.99699999999984,
+          "ticks": 60,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 140.99699999999984
+            }
+          ],
+          "rssAfterMiB": 226.15625,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 138.24091599999997,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.9296669999998812,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5187499999999545,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.034167000000025,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 731.9422079999995
+        },
+        {
+          "operation": "commit",
+          "durationMs": 793.2231250000002,
+          "maxGapMs": 142.34450000000015,
+          "ticks": 60,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 142.34450000000015
+            }
+          ],
+          "rssAfterMiB": 226.546875,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 138.82654200000002,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.7922499999999673,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.4943749999999909,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.9665829999999005,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 731.1462090000005
+        }
+      ]
+    },
+    {
+      "payloadMiB": 64,
+      "rows": 16273,
+      "fileMiB": 75.42578125,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 1603.7034159999998,
+          "maxGapMs": 140.38904100000013,
+          "ticks": 136,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 140.38904100000013
+            }
+          ],
+          "rssAfterMiB": 363.5,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 137.71274999999991,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 3.0570000000000164,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.680417000000034,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.627209000000221,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1157.1746660000008
+        },
+        {
+          "operation": "commit",
+          "durationMs": 1610.9477499999998,
+          "maxGapMs": 143.87741700000015,
+          "ticks": 135,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 143.87741700000015
+            }
+          ],
+          "rssAfterMiB": 364.203125,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 140.89399999999978,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.851415999999972,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.503208000000086,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.8140000000003056,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1173.0013330000002
+        },
+        {
+          "operation": "commit",
+          "durationMs": 1620.58,
+          "maxGapMs": 144.59416699999974,
+          "ticks": 136,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 144.59416699999974
+            }
+          ],
+          "rssAfterMiB": 366.109375,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 141.54783399999997,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.558125000000018,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.528957999999875,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 3.006459000000177,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1153.0671250000014
+        }
+      ]
+    },
+    {
+      "payloadMiB": 256,
+      "rows": 65092,
+      "fileMiB": 299.73046875,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 4197.602166999999,
+          "maxGapMs": 140.39341699999977,
+          "ticks": 379,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 140.39341699999977
+            }
+          ],
+          "rssAfterMiB": 474.171875,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 137.65149999999994,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.5974160000000666,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5294579999999769,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 3.6760830000002898,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2516.3304170000047
+        },
+        {
+          "operation": "commit",
+          "durationMs": 4130.409500000001,
+          "maxGapMs": 139.40254100000038,
+          "ticks": 374,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 139.40254100000038
+            }
+          ],
+          "rssAfterMiB": 659.578125,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 136.71558300000015,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 3.016000000000531,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5064160000001721,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.793666000000485,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2494.214749999999
+        },
+        {
+          "operation": "commit",
+          "durationMs": 4130.769875,
+          "maxGapMs": 141.72350000000006,
+          "ticks": 371,
+          "gaps": [
+            {
+              "startMs": 0,
+              "durationMs": 141.72350000000006
+            }
+          ],
+          "rssAfterMiB": 660.484375,
+          "phases": [
+            {
+              "name": "scrypt-dispatch",
+              "durationMs": 139.16233399999965,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.8201670000007653,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.7935840000000098,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 3.1734999999998763,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2488.883332999998
+        }
+      ]
+    }
+  ],
+  "limitations": "Actual commit and normal startup recovery in an owned synthetic temporary school only. Dialog accepted by stub; quit briefly held for measurement, then real shutdown and supervised replacement launch. Startup is launch-to-login wall time, NOT a Main heartbeat/recovery-only metric. No cold disk, crash/power-loss, native installed-Windows or disaster-recovery acceptance claim."
+}

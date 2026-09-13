@@ -37,7 +37,8 @@ type Heartbeat = {
   started: number
   ticks: number
   maxGapMs: number
-  timer: NodeJS.Timeout
+  timer?: NodeJS.Timeout
+  gaps: { startMs: number; durationMs: number }[]
 }
 async function digest(file: string) {
   const hash = createHash('sha256')
@@ -47,9 +48,17 @@ async function digest(file: string) {
 async function startHeartbeat(app: ElectronApplication) {
   await app.evaluate(() => {
     const now = performance.now()
-    const sample = { started: now, last: now, ticks: 0, maxGapMs: 0 } as Heartbeat
+    const sample: Heartbeat = {
+      started: now,
+      last: now,
+      ticks: 0,
+      maxGapMs: 0,
+      gaps: [],
+    }
     sample.timer = setInterval(() => {
       const now = performance.now()
+      if (now - sample.last > 50 && sample.gaps.length < 100)
+        sample.gaps.push({ startMs: sample.last - sample.started, durationMs: now - sample.last })
       sample.maxGapMs = Math.max(sample.maxGapMs, now - sample.last)
       sample.last = now
       sample.ticks++
@@ -66,6 +75,7 @@ async function stopHeartbeat(app: ElectronApplication) {
       durationMs: now - sample.started,
       maxGapMs: Math.max(sample.maxGapMs, now - sample.last),
       ticks: sample.ticks,
+      gaps: sample.gaps,
       rssAfterMiB: process.memoryUsage().rss / 1024 / 1024,
     }
   })
@@ -271,13 +281,78 @@ async function main() {
             // A failed synthetic commit must return its IPC error, not block on an OS modal.
             dialog.showErrorBox = () => {}
           })
+          // tsx decorates named functions; its helper is not part of a serialized closure.
+          await app.evaluate('globalThis.__name = (target) => target')
+          await app.evaluate(({ app }) => {
+            const require = process
+              .getBuiltinModule('module')
+              .createRequire(`${app.getAppPath()}/package.json`)
+            const exports = Object.values(require.cache)
+              .map((module) => module?.exports as Record<string, unknown> | undefined)
+              .find(
+                (value) =>
+                  typeof value?.verifySnapshot === 'function' &&
+                  typeof value?.finalizeSnapshot === 'function',
+              )
+            if (!exports) throw Error('BENCHMARK_PROFILE_EXPORTS_MISSING')
+            const profile = {
+              active: true,
+              depth: 0,
+              events: [] as { name: string; durationMs: number; depth: number }[],
+            }
+            ;(globalThis as unknown as { commitProfile: typeof profile }).commitProfile = profile
+            const wrap = (object: Record<string, unknown>, key: string, name: string) => {
+              const original = object[key] as (...args: unknown[]) => unknown
+              object[key] = function (this: unknown, ...args: unknown[]) {
+                if (!profile.active) return Reflect.apply(original, this, args)
+                const started = performance.now(),
+                  depth = profile.depth++
+                try {
+                  return Reflect.apply(original, this, args)
+                } finally {
+                  profile.depth--
+                  if (profile.events.length < 1000)
+                    profile.events.push({ name, durationMs: performance.now() - started, depth })
+                }
+              }
+            }
+            wrap(
+              process.getBuiltinModule('crypto') as unknown as Record<string, unknown>,
+              'scrypt',
+              'scrypt-dispatch',
+            )
+            wrap(exports, 'verifySnapshot', 'verify')
+            wrap(exports, 'finalizeSnapshot', 'finalize')
+            wrap(exports, 'openDatabase', 'open-migrate')
+            wrap(require('better-sqlite3').prototype, 'close', 'sqlite-close')
+            wrap(
+              process.getBuiltinModule('fs') as unknown as Record<string, unknown>,
+              'fsyncSync',
+              'fsync',
+            )
+          })
           await startHeartbeat(app)
           const committed = await page.evaluate((input) => window.school.restores.commit(input), {
             token: preview.data.token,
             password: setupInput.admin.password,
             confirmed: true as const,
           })
-          const commitSample = { operation: 'commit', ...(await stopHeartbeat(app)) }
+          const commitSample = {
+            operation: 'commit',
+            ...(await stopHeartbeat(app)),
+            phases: await app.evaluate(() => {
+              const profile = (
+                globalThis as unknown as {
+                  commitProfile: {
+                    active: boolean
+                    events: { name: string; durationMs: number; depth: number }[]
+                  }
+                }
+              ).commitProfile
+              profile.active = false
+              return profile.events
+            }),
+          }
           assert(
             committed.success && committed.data?.restartRequired,
             'Commit did not request restart',

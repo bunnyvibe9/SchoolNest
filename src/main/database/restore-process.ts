@@ -15,7 +15,11 @@ function runWorker(input: WorkerRequest): Promise<StagedRestore | null> {
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(join(__dirname, 'restore-worker.cjs'), [], {
       serviceName:
-        input.operation === 'stage' ? 'School restore preparation' : 'School snapshot validation',
+        input.operation === 'stage'
+          ? 'School restore preparation'
+          : input.operation === 'intent'
+            ? 'School restore journal'
+            : 'School snapshot validation',
       stdio: 'ignore',
       execArgv: [],
     })
@@ -92,6 +96,11 @@ export async function stageRestoreInUtility(
     rmSync(folder, { recursive: true, force: true })
     throw error
   }
+}
+// Post-close intent may already be durable even if the child subsequently fails.
+// The controller must retain every recovery file and restart; never clean up here.
+export async function recordRestoreIntentInUtility(root: string, staged: StagedRestore) {
+  await runWorker({ operation: 'intent', root, staged })
 }
 // Verification never owns/deletes the target. Publication cleanup belongs to createSnapshot.
 export const snapshotFilesInUtility: SnapshotFiles = {

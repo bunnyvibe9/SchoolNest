@@ -2,13 +2,7 @@ import { rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { openDatabase } from '../database/database'
-import {
-  createSnapshot,
-  finalizeSnapshot,
-  verifySnapshot,
-  localSnapshotFiles,
-  type SnapshotFiles,
-} from '../database/backup'
+import { createSnapshot, localSnapshotFiles, type SnapshotFiles } from '../database/backup'
 import {
   fileDigest,
   restoreFolder,
@@ -57,6 +51,7 @@ export class RestoreService {
     private readonly log: (event: string, error?: unknown) => void,
     private readonly stage: typeof stageRestore,
     private readonly snapshotFiles: SnapshotFiles = localSnapshotFiles,
+    private readonly recordIntent: typeof recordRestoreIntent = recordRestoreIntent,
   ) {}
   get busy() {
     return !!this.job
@@ -220,7 +215,8 @@ export class RestoreService {
         if ((await fileDigest(candidateFile)) !== pending.staged.digest)
           throw new AppError('CONFLICT', 'ไฟล์ตัวอย่างเปลี่ยน กรุณาเลือกไฟล์ใหม่')
         this.selected(sender, input.token)
-        verifySnapshot(candidateFile, pending.ticket.schoolId)
+        await this.snapshotFiles.verify(candidateFile, pending.ticket.schoolId)
+        this.selected(sender, input.token)
         const candidate = openDatabase(candidateFile, this.migrations)
         try {
           new AuditRepository(candidate.db).append(
@@ -234,7 +230,8 @@ export class RestoreService {
         } finally {
           candidate.close()
         }
-        finalizeSnapshot(candidateFile, pending.ticket.schoolId)
+        await this.snapshotFiles.finalize(candidateFile, pending.ticket.schoolId)
+        this.selected(sender, input.token)
         pending.staged.digest = await fileDigest(candidateFile)
         this.selected(sender, input.token)
         new AuditRepository(this.connection.db).append(
@@ -256,13 +253,14 @@ export class RestoreService {
             this.selected(sender, input.token)
           },
           pending.ticket.schoolId,
+          this.snapshotFiles.finalize,
         )
         this.selected(sender, input.token)
         // From here every exit must restart, including a failed close or failed journal publication.
         this.closed = true
         this.auth.clear()
         this.connection.close()
-        await recordRestoreIntent(this.root, pending.staged)
+        await this.recordIntent(this.root, pending.staged)
         this.pending = undefined
         return { restartRequired: true as const }
       } catch (error) {

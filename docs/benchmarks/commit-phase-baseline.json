@@ -1,0 +1,1180 @@
+{
+  "capturedAt": "2026-09-13T08:28:13.428Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "versions": {
+      "node": "24.20.0",
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.8",
+      "brotli": "1.2.0",
+      "cldr": "48.0",
+      "icu": "78.2",
+      "llhttp": "9.4.3",
+      "merve": "1.2.2",
+      "modules": "149",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "openssl": "0.0.0",
+      "simdjson": "4.6.6",
+      "simdutf": "7.7.0",
+      "sqlite": "3.53.4",
+      "tz": "2025c",
+      "undici": "7.29.0",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "15.2.124.19-electron.0",
+      "zlib": "1.3.2.1-motley",
+      "zstd": "1.6.0",
+      "electron": "44.3.0",
+      "chrome": "152.0.7977.78"
+    }
+  },
+  "cpu": "Apple M4 Max",
+  "intervalMs": 10,
+  "diagnosticBudgetMs": 100,
+  "idle": {
+    "durationMs": 251.751166,
+    "maxGapMs": 11.195541999999932,
+    "ticks": 23,
+    "rssAfterMiB": 220.015625
+  },
+  "results": [
+    {
+      "payloadMiB": 0,
+      "rows": 0,
+      "fileMiB": 0.63671875,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 342.5023329999999,
+          "maxGapMs": 142.0669579999999,
+          "ticks": 18,
+          "rssAfterMiB": 222.421875,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.20745800000008785,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.5829579999999623,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.891834000000017,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5262920000000122,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.08237499999995634,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.22366599999986647,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.593000000000075,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 7.291124999999965,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.08662500000014006,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.19924999999989268,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.075083999999833,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.7991660000000138,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.206957999999986,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.2248749999998836,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.18962499999997817,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.1385419999999158,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.528542000000016,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.817791999999827,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.9798330000000988,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.918958999999859,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.8199999999999363,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.8725419999998394,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 747.8732920000002
+        },
+        {
+          "operation": "commit",
+          "durationMs": 338.0423330000001,
+          "maxGapMs": 142.82345800000007,
+          "ticks": 18,
+          "rssAfterMiB": 224.484375,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.20925000000011096,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.4734579999999369,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.5041250000001583,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.47624999999993634,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.1187089999998534,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.21008300000016789,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.888332999999875,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 8.738250000000107,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.08774999999991451,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.2203749999998763,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.8315829999999096,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.8492919999998776,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.20199999999999818,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.190166999999974,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.19908299999997325,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.137749999999869,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.474875000000111,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.004042000000026746,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.973500000000058,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.873290999999881,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.9182080000000497,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.9810419999998885,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 720.5386669999998
+        },
+        {
+          "operation": "commit",
+          "durationMs": 338.59945800000014,
+          "maxGapMs": 142.0289580000001,
+          "ticks": 18,
+          "rssAfterMiB": 224.390625,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.2003749999998945,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.4405829999998332,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.661333999999897,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.4251670000001013,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.08891700000003766,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.21012500000006185,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.862458999999944,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 7.602082999999993,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.08991599999990285,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.20983300000011695,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.437791000000061,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.6758340000001226,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.21024999999985994,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.3014160000000174,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.1954169999999067,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 1.1908750000000055,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.7586670000000595,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.010499999999865395,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.89329100000009,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.015416999999843,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.9013749999999163,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.036082999999962,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 742.6193750000002
+        }
+      ]
+    },
+    {
+      "payloadMiB": 64,
+      "rows": 16273,
+      "fileMiB": 75.390625,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 1167.1241670000002,
+          "maxGapMs": 157.32475,
+          "ticks": 63,
+          "rssAfterMiB": 439.265625,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.554834000000028,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 70.82754100000011,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.8450829999999314,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.652667000000065,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.11316699999997581,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.5075000000001637,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.185750000000098,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 76.26862499999993,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.1273750000000291,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.7579999999998108,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.775250000000142,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.976832999999715,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.5579999999999927,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 69.80829199999971,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.4118330000001151,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 69.01870800000006,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.826458999999886,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.006374999999934516,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.97787500000004,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.191749999999956,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.869458000000122,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.8277500000003783,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1151.9277089999996
+        },
+        {
+          "operation": "commit",
+          "durationMs": 1174.7738749999999,
+          "maxGapMs": 156.93870799999968,
+          "ticks": 63,
+          "rssAfterMiB": 410.671875,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.7344159999997828,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 71.47554199999968,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.845166000000063,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5956670000000486,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.09445900000037,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.601083000000017,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.993750000000091,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 75.54775000000018,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.12308299999995143,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.4403330000000096,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.593915999999808,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 6.976874999999836,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.6030420000001868,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 70.713166,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.89258400000017,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 73.78120899999976,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.803625000000011,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.005583999999998923,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.8629580000001624,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.157125000000178,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.738332999999784,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.018165999999837,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1146.2440000000006
+        },
+        {
+          "operation": "commit",
+          "durationMs": 1166.2332079999996,
+          "maxGapMs": 158.17454099999986,
+          "ticks": 63,
+          "rssAfterMiB": 433.8125,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.0345829999996567,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 70.51145900000029,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 3.0297089999999116,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.6819169999998849,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.10087500000008731,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.7570840000003045,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.404624999999669,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 77.6410420000002,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.11050000000022919,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.42379099999971,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.8117919999999685,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.639458000000104,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.780666999999994,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 70.53220899999997,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.56637499999988,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 70.69675000000007,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.527541000000383,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.008624999999938154,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.861499999999978,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.222374999999829,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.723124999999982,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.9243329999999332,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 1163.6498329999995
+        }
+      ]
+    },
+    {
+      "payloadMiB": 256,
+      "rows": 65092,
+      "fileMiB": 299.75,
+      "samples": [
+        {
+          "operation": "commit",
+          "durationMs": 3884.2292500000003,
+          "maxGapMs": 709.5395839999996,
+          "ticks": 197,
+          "rssAfterMiB": 583.953125,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.9784589999999298,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 345.23149999999987,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.8264170000002196,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5584579999999733,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.09566700000004857,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.993832999999995,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 8.223042000000078,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 357.59137499999997,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.10529199999928096,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.6465410000000702,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.758292000000438,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.721292000000176,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.8706249999995634,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 345.56224999999995,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.8796659999998155,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 342.8328339999998,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.01133300000037707,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.0021669999996447586,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.001584000000548258,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.215790999999626,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.781625000000531,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.786167000000205,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2599.844458000003
+        },
+        {
+          "operation": "commit",
+          "durationMs": 3853.6002089999993,
+          "maxGapMs": 707.8274160000001,
+          "ticks": 195,
+          "rssAfterMiB": 764.765625,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.614249999999629,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 343.52529200000026,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 2.93920800000069,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.5274160000008123,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.16149999999925058,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.132416000000376,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.012832999999773165,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 342.32900000000063,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.09158299999944575,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.6616250000006403,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.015124999999898137,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.81708400000025,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.6514999999999418,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 344.4028339999986,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.902165999999852,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 350.742291999999,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.690207999999984,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.008541999999579275,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.0022499999995488906,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.156207999998514,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 5.925750000000335,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.907540999998673,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2745.9838339999988
+        },
+        {
+          "operation": "commit",
+          "durationMs": 3811.0314580000004,
+          "maxGapMs": 681.4004999999997,
+          "ticks": 195,
+          "rssAfterMiB": 763.109375,
+          "phases": [
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.0557499999995343,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 334.08608300000014,
+              "depth": 0
+            },
+            {
+              "name": "open-migrate",
+              "durationMs": 3.105583000000479,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.6917909999992844,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.10745799999949668,
+              "depth": 1
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.5233339999995223,
+              "depth": 1
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.01074999999946158,
+              "depth": 1
+            },
+            {
+              "name": "finalize",
+              "durationMs": 331.6950830000005,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 0.15374999999949068,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.009874999999738,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.655165999999554,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.5939159999998083,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 2.192124999999578,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 336.26129200000105,
+              "depth": 0
+            },
+            {
+              "name": "sqlite-close",
+              "durationMs": 1.7639170000002196,
+              "depth": 1
+            },
+            {
+              "name": "verify",
+              "durationMs": 341.49995800000033,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.010791999999128166,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.002291999999215477,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 0.0018749999999272404,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 4.116541999999754,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.814582999999402,
+              "depth": 0
+            },
+            {
+              "name": "fsync",
+              "durationMs": 3.7974169999997684,
+              "depth": 0
+            }
+          ]
+        },
+        {
+          "operation": "startup-to-login",
+          "durationMs": 2517.6122079999986
+        }
+      ]
+    }
+  ],
+  "limitations": "Actual commit and normal startup recovery in an owned synthetic temporary school only. Dialog accepted by stub; quit briefly held for measurement, then real shutdown and supervised replacement launch. Startup is launch-to-login wall time, NOT a Main heartbeat/recovery-only metric. No cold disk, crash/power-loss, native installed-Windows or disaster-recovery acceptance claim."
+}

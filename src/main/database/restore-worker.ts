@@ -1,3 +1,4 @@
+import { recordRestoreIntent } from './restore-journal'
 import { stageRestore } from './restore-stage'
 import { finalizeSnapshot, verifySnapshot } from './backup'
 import { restoreWorkerRequest, type WorkerResponse } from './restore-worker-protocol'
@@ -17,6 +18,9 @@ process.parentPort.once('message', async ({ data }) => {
           input.id,
         ),
       }
+    } else if (input.operation === 'intent') {
+      await recordRestoreIntent(input.root, input.staged)
+      response = { ok: true, result: null }
     } else {
       if (input.operation === 'verify') verifySnapshot(input.file, input.schoolId)
       else finalizeSnapshot(input.file, input.schoolId)

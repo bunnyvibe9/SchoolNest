@@ -1,4 +1,8 @@
-import { stageRestoreInUtility, snapshotFilesInUtility } from './database/restore-process'
+import {
+  stageRestoreInUtility,
+  snapshotFilesInUtility,
+  recordRestoreIntentInUtility,
+} from './database/restore-process'
 import { recoverOfflineRestore } from './database/restore-journal'
 import { AppearanceService } from './services/appearance.service'
 import { AuditService } from './services/audit.service'
@@ -107,6 +111,7 @@ if (!app.requestSingleInstanceLock()) {
           log,
           stageRestoreInUtility,
           snapshotFilesInUtility,
+          recordRestoreIntentInUtility,
         )
         const services = {
           appearance: new AppearanceService(database.db, auth),

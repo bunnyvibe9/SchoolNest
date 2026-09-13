@@ -11,7 +11,7 @@ import { BackupService } from '../src/main/services/backup.service'
 import { RestoreService } from '../src/main/services/restore.service'
 import { IpcMaintenance } from '../src/main/ipc/maintenance'
 import { SetupService } from '../src/main/services/setup.service'
-import { recoverOfflineRestore } from '../src/main/database/restore-journal'
+import { recoverOfflineRestore, recordRestoreIntent } from '../src/main/database/restore-journal'
 import { restoreFolder, stageRestore } from '../src/main/database/restore-stage'
 import { setupInput } from './fixtures'
 import { localSnapshotFiles } from '../src/main/database/backup'
@@ -292,6 +292,85 @@ it('cancels safely when renderer/session cleanup occurs while the fresh safety s
   expect(service.restartRequired).toBe(false)
   expect(existsSync(join(root, 'restore-journal.json'))).toBe(false)
   expect(existsSync(restoreFolder(root, staged.token))).toBe(false)
+})
+it.each(['verify', 'finalize'] as const)(
+  'rechecks the session after asynchronous commit %s before publication',
+  async (phase) => {
+    const entered = signal(),
+      release = signal()
+    service = new RestoreService(
+      connection,
+      auth,
+      backups,
+      gate,
+      root,
+      migrations,
+      () => {},
+      stageRestore,
+      {
+        ...localSnapshotFiles,
+        async [phase](file: string, schoolId?: string) {
+          await localSnapshotFiles[phase](file, schoolId)
+          entered.done()
+          await release.ready
+        },
+      },
+    )
+    const staged = await preview()
+    const pending = commit(staged.token)
+    const rejected = expect(pending).rejects.toHaveProperty('code', 'UNAUTHENTICATED')
+    await entered.ready
+    expect(service.busy).toBe(true)
+    expect(gate.locked).toBe(true)
+    auth.logout(1)
+    release.done()
+    await rejected
+    expect(connection.sqlite.open).toBe(true)
+    expect(gate.locked).toBe(false)
+    expect(service.restartRequired).toBe(false)
+    expect(existsSync(restoreFolder(root, staged.token))).toBe(false)
+    expect(
+      connection.sqlite
+        .prepare("SELECT count(*) AS n FROM audit_log WHERE action='restore.request'")
+        .get(),
+    ).toEqual({ n: 0 })
+  },
+)
+it('retains the lock and all files when an intent helper fails after durable publication', async () => {
+  service = new RestoreService(
+    connection,
+    auth,
+    backups,
+    gate,
+    root,
+    migrations,
+    () => {},
+    stageRestore,
+    localSnapshotFiles,
+    async (root, staged) => {
+      expect(connection.sqlite.open).toBe(false)
+      await recordRestoreIntent(root, staged)
+      throw Object.assign(Error('RESTORE_WORKER_EXIT'), { code: 'RESTORE_WORKER_EXIT' })
+    },
+  )
+  const staged = await preview()
+  await expect(commit(staged.token)).rejects.toHaveProperty('code', 'RESTORE_WORKER_EXIT')
+  expect(service.restartRequired).toBe(true)
+  expect(gate.locked).toBe(true)
+  expect(auth.current(1)).toBeNull()
+  service.clear()
+  for (const name of ['candidate.db', 'safety.db'])
+    expect(existsSync(join(restoreFolder(root, staged.token), name))).toBe(true)
+  expect(JSON.parse(readFileSync(join(root, 'restore-journal.json'), 'utf8')).phase).toBe(
+    'prepared',
+  )
+  await expect(recoverOfflineRestore(root)).resolves.toBe('complete')
+  const restored = openDatabase(join(root, 'school.db'), migrations)
+  try {
+    expect(restored.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
+  } finally {
+    restored.close()
+  }
 })
 it('hides another school recovery record and never reveals its safety path', async () => {
   writeFileSync(
