@@ -25,6 +25,8 @@ jobs:
       - run: yarn test:e2e
       - if: runner.os == 'Windows'
         run: yarn dist:win
+      - if: runner.os == 'macOS'
+        run: yarn dist:mac all
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -32,5 +34,8 @@ jobs:
           path: |
             test-results/
             release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.sha256
             release/*.blockmap
           if-no-files-found: ignore

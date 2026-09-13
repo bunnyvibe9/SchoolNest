@@ -9,7 +9,7 @@ Local-first school administration desktop app. Thai-first GitHub / Primer-inspir
 - Node.js 22.12–22.x (tested on 22.23.1)
 - Yarn; this repository includes Yarn 4.9.4 and redirects Yarn Classic automatically
 - Native build fallback: Python 3 and C++ build tools (Visual Studio Build Tools on Windows; Xcode Command Line Tools on macOS)
-- Windows x64 is the release target; current development checks run on macOS arm64
+- Distribution targets: Windows x64 and macOS 13+ (Apple Silicon/Intel); current runtime checks are on macOS arm64
 
 ## Install and development
 
@@ -30,11 +30,12 @@ yarn test
 yarn test:e2e
 yarn build
 yarn dist:win
+yarn dist:mac all   # on macOS: separate arm64/x64 DMG + ZIP packages
 ```
 
 `test` rebuilds the native dependency for Node and restores Electron compatibility even after test failures; `test:e2e` rebuilds for Electron and launches the real built app with isolated temporary userData. `yarn dev` also ensures the Electron native build is ready. If switching runtimes manually, run `yarn native:electron` before launching Electron. Close the running app before dependency rebuilds or migration commands.
 
-`dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS distribution, code signing and notarization are not yet release targets. Build success on macOS does not verify the Windows installer.
+`dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS DMG/ZIP distribution is also configured, unsigned and not notarized; see [Mac build/install instructions and limitations](docs/MACOS.md). Build success does not establish installed-app acceptance on either OS.
 
 For opt-in large-file measurements, run `yarn bench:restore`. Its default mode uses isolated synthetic snapshots without committing a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Preparation now runs in an Electron utility process with unchanged validation. `yarn bench:restore --backups` measures manual backup and retained-safety reveal; their validation now runs off Main, with publication and session checks retained. The explicit `yarn bench:restore --commit` mode performs real commit/recovery cycles only in its owned temporary school, with stubbed confirmation and supervised relaunch. Commit stalls remain measured but unfixed; daily/startup phase, abnormal recovery and installed-Windows acceptance remain open.
 

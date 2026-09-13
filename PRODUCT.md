@@ -6,7 +6,7 @@
 
 web
 
-Electron desktop application, Windows first; architecture must also support macOS.
+Electron desktop application for Windows x64 and macOS Apple Silicon/Intel. Both platforms are distribution targets; installed-app acceptance is tracked separately.
 
 ## Users
 
@@ -22,7 +22,7 @@ One school per database, one application instance, no network database or REST s
 
 ## Capabilities and Constraints
 
-Electron/Svelte/TypeScript/Vite/Tailwind, Drizzle/better-sqlite3, Zod, Yarn only. Session lives in main-process memory. Main enforces permissions. Reports are exports only. Deliver unsigned Windows NSIS; signing, cloud sync and payment gateways are outside scope. These defaults were accepted in the implementation plan.
+Electron/Svelte/TypeScript/Vite/Tailwind, Drizzle/better-sqlite3, Zod, Yarn only. Session lives in main-process memory. Main enforces permissions. Reports are exports only. Deliver unsigned Windows NSIS and unsigned macOS DMG/ZIP packages. macOS distribution was explicitly added by the user; Developer ID signing/notarization, cloud sync and payment gateways remain outside the current implementation scope.
 
 ## Brand Commitments
 
