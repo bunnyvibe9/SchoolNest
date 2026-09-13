@@ -27,6 +27,7 @@
     "dist:win": "yarn build && electron-builder --win nsis --x64",
     "dist:mac": "node scripts/dist-mac.mjs",
     "db:generate": "drizzle-kit generate",
+    "recovery:prepare": "node scripts/recover-offline.mjs",
     "db:migrate": "yarn native:node && tsx scripts/migrate.ts",
     "db:seed": "yarn native:node && tsx scripts/seed.ts"
   },

@@ -3,6 +3,7 @@ import {
   snapshotFilesInUtility,
   recordRestoreIntentInUtility,
 } from './database/restore-process'
+import { assertDisasterRecoveryReady } from './database/disaster-recovery'
 import { passwordWork } from './utils/password-work'
 import { recoverOfflineRestore } from './database/restore-journal'
 import { AppearanceService } from './services/appearance.service'
@@ -92,7 +93,10 @@ if (!app.requestSingleInstanceLock()) {
         const migrations = app.isPackaged
           ? join(process.resourcesPath, 'migrations')
           : resolve('src/main/database/migrations')
+        assertDisasterRecoveryReady(app.getPath('userData'), false)
+        // An already-authorized restore may have moved the primary before an interruption.
         await recoverOfflineRestore(app.getPath('userData'))
+        assertDisasterRecoveryReady(app.getPath('userData'))
         await backupBeforeMigration(filename, migrations, join(app.getPath('userData'), 'backups'))
         database = openDatabase(filename, migrations)
         auth = new AuthService(new AuthRepository(database.db))

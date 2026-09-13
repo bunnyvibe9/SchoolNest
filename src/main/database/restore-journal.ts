@@ -29,7 +29,7 @@ type Journal = z.infer<typeof journalSchema>
 function reject(code: string): never {
   throw Object.assign(new Error(code), { code })
 }
-function syncFile(path: string) {
+export function syncFile(path: string) {
   const fd = openSync(path, 'r+')
   try {
     fsyncSync(fd)
@@ -37,7 +37,7 @@ function syncFile(path: string) {
     closeSync(fd)
   }
 }
-function syncFolder(path: string) {
+export function syncFolder(path: string) {
   // Node cannot fsync directory handles on Windows; installed-Windows recovery remains a gate.
   if (process.platform === 'win32') return
   const fd = openSync(path, 'r')
