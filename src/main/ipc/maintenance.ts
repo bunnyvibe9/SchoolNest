@@ -6,9 +6,11 @@ export class IpcMaintenance {
   private context = new AsyncLocalStorage<symbol>()
   private active = new Set<symbol>()
   private owner?: symbol
+  private closing = false
+  private idle = new Set<() => void>()
   private drained?: () => void
   get locked() {
-    return this.owner !== undefined
+    return this.closing || this.owner !== undefined
   }
   async run<T>(operation: () => T | Promise<T>): Promise<T> {
     if (this.locked) throw new AppError('CONFLICT', 'ระบบกำลังกู้คืนข้อมูล กรุณารอให้เสร็จ')
@@ -18,8 +20,17 @@ export class IpcMaintenance {
       return await this.context.run(ticket, operation)
     } finally {
       this.active.delete(ticket)
+      if (!this.active.size) {
+        for (const done of this.idle) done()
+        this.idle.clear()
+      }
       if (this.owner && this.active.size === (this.active.has(this.owner) ? 1 : 0)) this.drained?.()
     }
+  }
+  /** Final shutdown: reject new IPC and wait for complete service continuations, not just KDF exit. */
+  async shutdown() {
+    this.closing = true
+    if (this.active.size) await new Promise<void>((resolve) => this.idle.add(resolve))
   }
   async drain(): Promise<() => void> {
     const owner = this.context.getStore()

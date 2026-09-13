@@ -3,6 +3,7 @@ import {
   snapshotFilesInUtility,
   recordRestoreIntentInUtility,
 } from './database/restore-process'
+import { passwordWork } from './utils/password-work'
 import { recoverOfflineRestore } from './database/restore-journal'
 import { AppearanceService } from './services/appearance.service'
 import { AuditService } from './services/audit.service'
@@ -59,6 +60,9 @@ let backups: BackupService | undefined
 let restores: RestoreService | undefined
 let relaunchScheduled = false
 let waitingForJobs = false
+let maintenance: IpcMaintenance | undefined
+let drainingShutdown = false,
+  shutdownReady = false
 function waitForJobs(event: Electron.Event) {
   if (!backups?.busy && !restores?.busy) return false
   event.preventDefault()
@@ -66,7 +70,7 @@ function waitForJobs(event: Electron.Event) {
     waitingForJobs = true
     void Promise.all([backups?.whenIdle(), restores?.whenIdle()]).then(() => {
       waitingForJobs = false
-      app.quit()
+      setImmediate(() => app.quit())
     })
   }
   return true
@@ -100,7 +104,7 @@ if (!app.requestSingleInstanceLock()) {
           log,
           snapshotFilesInUtility,
         )
-        const maintenance = new IpcMaintenance()
+        maintenance = new IpcMaintenance()
         restores = new RestoreService(
           database,
           auth,
@@ -211,6 +215,20 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', (event) => {
     if (waitForJobs(event)) return
     backups?.stop()
+    if (!shutdownReady) {
+      event.preventDefault()
+      if (!drainingShutdown) {
+        drainingShutdown = true
+        void Promise.resolve(maintenance?.shutdown())
+          .then(() => passwordWork.whenIdle())
+          .then(() => {
+            shutdownReady = true
+            // Leave Electron's will-quit stack before issuing another quit request.
+            setImmediate(() => app.quit())
+          })
+      }
+      return
+    }
     restores?.clear()
     if (restores?.restartRequired && !relaunchScheduled) {
       relaunchScheduled = true

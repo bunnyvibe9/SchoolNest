@@ -11,7 +11,15 @@ export class AuthService {
   private failureCount = 0
   private blockedUntil = 0
   private loginPending = false
-  private dummyHash = hashPassword(randomBytes(32).toString('hex'))
+  private dummyHash: Promise<string> | undefined = this.createDummyHash()
+  private createDummyHash() {
+    const pending = hashPassword(randomBytes(32).toString('hex'))
+    // Observe eager background failure without caching a permanently failed worker result.
+    void pending.catch(() => {
+      if (this.dummyHash === pending) this.dummyHash = undefined
+    })
+    return pending
+  }
   constructor(
     private readonly repository: AuthRepository,
     private readonly now = Date.now,
@@ -33,7 +41,7 @@ export class AuthService {
       const user = this.repository.findByUsername(input.username)
       const valid = await verifyPassword(
         input.password,
-        user?.passwordHash ?? (await this.dummyHash),
+        user?.passwordHash ?? (await (this.dummyHash ??= this.createDummyHash())),
       )
       const currentUser = user ? this.repository.findById(user.id) : undefined
       if (!currentUser?.active || !valid || currentUser.passwordHash !== user?.passwordHash) {

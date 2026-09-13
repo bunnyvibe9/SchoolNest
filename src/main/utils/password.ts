@@ -1,10 +1,5 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
-const parameters = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }
-function derive(password: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) =>
-    scrypt(password, salt, 64, parameters, (error, key) => (error ? reject(error) : resolve(key))),
-  )
-}
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { derivePassword as derive } from './password-work'
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16)
   const key = await derive(password, salt)

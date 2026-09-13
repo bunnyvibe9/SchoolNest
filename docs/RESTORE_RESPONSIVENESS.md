@@ -129,7 +129,29 @@ The [post-change run](benchmarks/commit-files-utility.json) uses the same fixtur
 
 The large-file gap improved from660.1ms in the original baseline (709.5ms in the phase run) to141.7ms. Extra helper startup increases wall time, especially for tiny files; this is responsiveness work, not a throughput win. All nine data-preservation and normal recovery checks still passed. Controller tests additionally cover logout during candidate verify/finalize and helper failure after actual durable journal publication, retaining files/lock and completing recovery. Transport tests cover nonzero exit after a success reply without deleting the journal. Existing Electron fault/relaunch flows and the ASAR stage/finalizer smoke pass; the ASAR smoke is not an installed-app or abnormal-intent-kill test.
 
-**The100ms budget is still unmet.** Additional bounded hooks record interval gaps and synchronous time inside `crypto.scrypt` dispatch, without recording arguments/results. All nine remaining large gaps start at the initial heartbeat; scrypt dispatch itself took136.7–141.5ms in this Electron44.3 runtime despite its callback API. #24 tracks investigating and safely isolating password derivation across its callers. No password algorithm, parameters, hash format, backoff, session rules or login implementation changed here; this does **not** explain or fix the earlier five-second login timeout. Gap records are capped at100, phase records at1,000; end-tail delay remains included in the maximum but not the interval list. Helper execution is not timed by Main wrappers.
+**At this checkpoint the100ms budget was still unmet.** Additional bounded hooks record interval gaps and synchronous time inside `crypto.scrypt` dispatch, without recording arguments/results. All nine remaining large gaps start at the initial heartbeat; scrypt dispatch itself took136.7–141.5ms in this Electron44.3 runtime despite its callback API. #24 tracks investigating and safely isolating password derivation across its callers. No password algorithm, parameters, hash format, backoff, session rules or login implementation changed here; this does **not** explain or fix the earlier five-second login timeout. Gap records are capped at100, phase records at1,000; end-tail delay remains included in the maximum but not the interval list. Helper execution is not timed by Main wrappers.
+
+## Password derivation isolation (#24; measured #21 stall addressed)
+
+The common `hashPassword`/`verifyPassword` derivation now uses a short-lived Node worker thread with fixed trusted code. This covers setup, user creation/reset, dummy hashes, login and restore reauthentication—not just the benchmark's entry point. Scrypt remains N32768/r8/p3, maxmem64MiB, a16-byte random salt and64-byte key, with the same stored format and Main constant-time comparison. Old hashes need no migration.
+
+One derivation runs at a time; at most16 requests are admitted. A30-second deadline includes queue time. Timeout requests termination, but work/queue slots settle only after thread exit; invalid/duplicate replies, crashes and nonzero exit after a result fail closed with bounded codes. Secrets go only through the private in-memory port, never source interpolation, argv, environment additions, files or technical logs. Worker output is discarded. Threads provide CPU isolation, not a security sandbox or guaranteed JavaScript-string erasure. Eager dummy-hash failure is observed and can be regenerated rather than becoming an unhandled rejection or permanent failure.
+
+Shutdown now rejects new IPC, drains full service continuations (including post-KDF authorization/transactions), waits for background password work, then closes SQLite. Quit resumption is scheduled with `setImmediate` after the quit event. The initial implementation hung during E2E shutdown; evidence was retained in `.local/diagnostics/password-shutdown-first-failure`, and the re-quit scheduling was corrected without retries or timeout increases. This was a new shutdown regression, **not** the historical login timeout.
+
+The same nine real commit/healthy recovery cycles now produce [these results](benchmarks/commit-password-worker.json):
+
+| File size | Median commit wall time | Worst Main gap | Median launch-to-login-screen |
+| --------- | ----------------------: | -------------: | ----------------------------: |
+| 0.64MiB   |                 805.3ms |         12.6ms |                       589.2ms |
+| 75.41MiB  |               1,582.6ms |         25.9ms |                       999.2ms |
+| 299.74MiB |               4,035.1ms |         29.1ms |                     2,316.9ms |
+
+All nine cycles preserve the required hashes/data and complete normal recovery. The measured warm-cache commit gap is now below100ms at every size: large-file660.1ms →141.7ms →29.1ms across the three implementation stages. Main's scrypt-dispatch hook records no calls; derivation runs in the thread instead. This does not demonstrate a throughput improvement, cold/slow storage performance or crash durability.
+
+272 tests and9 Electron E2Es pass. New checks cover bounded queues/deadlines, exit-before-completion, malformed/duplicate results, crashes/constructor errors, dummy-hash recovery, old-hash and Unicode compatibility, and IPC shutdown ordering. An actual Electron test kills a KDF thread, observes failure, makes an explicit fresh request, then holds password work while quitting and verifies thread exit before primary close. A host-generated legacy scrypt hash also verifies in Electron. Bundled-ASAR password functions and restore helpers pass smoke checks in an isolated development host, not an installed packaged profile. All three benchmark modes and no-migration-drift checks pass.
+
+#24 and the measured #21 stall are addressed. #8/#16 still require failing login evidence; #19 retains startup phase/Main-gap, daily, abnormal recovery, large-WAL, pre-migration, cold/slow/broader-data work. Installed Windows/macOS, signing and blank-install/unreadable-primary disaster recovery remain release gates.
 
 ## Shared validation call map
 
@@ -150,7 +172,7 @@ Moving shared checks off Main must retain all validation and filesystem ordering
 
 ## Remaining acceptance work
 
-Task #19 has now measured real commit and healthy supervised recovery cycles as described above. It remains open for actual daily checks, startup phase/Main-gap measurements, abnormal recovery, large outstanding WAL, pre-migration work and broader/cold datasets. Task #20 addressed the two earlier live-path stalls; #21 now tracks confirmed commit stalls. Commit filesystem execution is now isolated as above; offline startup recovery stays local. #21 remains partial because #24's measured password-dispatch stall still exceeds the budget. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
+Task #19 has now measured real commit and healthy supervised recovery cycles as described above. It remains open for actual daily checks, startup phase/Main-gap measurements, abnormal recovery, large outstanding WAL, pre-migration work and broader/cold datasets. Task #20 addressed the two earlier live-path stalls; #21/#24 now address the measured commit stalls. Commit filesystem execution is now isolated as above; offline startup recovery stays local. #21's measured stall is now addressed by #24 as above; broader acceptance is still outstanding. Neither timing a shared primitive nor the synthetic safety fixture establishes real commit/recovery acceptance.
 
 ## Limits
 

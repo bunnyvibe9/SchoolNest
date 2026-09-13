@@ -87,3 +87,38 @@ it('rejects missing/stale request contexts and double acquisition', async () => 
     release()
   })
 })
+it('shutdown drains complete IPC continuations and stays locked after a restore release', async () => {
+  const gate = new IpcMaintenance(),
+    kdf = deferred(),
+    write = deferred(),
+    entered = deferred()
+  let finished = false
+  const operation = gate.run(async () => {
+    await kdf.promise
+    entered.resolve()
+    await write.promise
+    finished = true
+  })
+  const closing = gate.shutdown()
+  await expect(gate.run(() => {})).rejects.toHaveProperty('code', 'CONFLICT')
+  kdf.resolve()
+  await entered.promise
+  let idle = false
+  void closing.then(() => {
+    idle = true
+  })
+  await Promise.resolve()
+  expect(idle).toBe(false)
+  write.resolve()
+  await Promise.all([operation, closing])
+  expect(finished).toBe(true)
+  expect(gate.locked).toBe(true)
+  const other = new IpcMaintenance()
+  let release!: () => void
+  await other.run(async () => {
+    release = await other.drain()
+  })
+  await other.shutdown()
+  release()
+  expect(other.locked).toBe(true)
+})
