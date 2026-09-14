@@ -1,0 +1,50 @@
+{
+  "version": "0.1.0",
+  "sourceCommit": "93bfcb2af9e98cd9ea39842cff9fe901835c3036",
+  "verifiedAt": "2026-09-14T03:53:23.772Z",
+  "status": "unsigned-pilot",
+  "published": false,
+  "minimumMacOS": "13.0",
+  "checks": {
+    "sha256": true,
+    "dmgVerify": true,
+    "zipTest": true,
+    "executableAndSqliteArchitectures": true,
+    "compiledFilesPerAsar": 70,
+    "migrationFilesPerBundle": 35,
+    "byteMatchToLocalBuild": true,
+    "arm64AsarSmokeTests": 2
+  },
+  "limits": [
+    "No installed-profile execution",
+    "No Intel runtime execution",
+    "No signing or notarization",
+    "Same version/filenames as older builds: use these hashes, never mix inventories"
+  ],
+  "artifacts": [
+    {
+      "name": "School-Manager-0.1.0-arm64.dmg",
+      "arch": "arm64",
+      "bytes": 149307668,
+      "sha256": "dee8f95ef243cb194aa5e87140c4765e3c248ad71684c1e4d2899af560ea9f19"
+    },
+    {
+      "name": "School-Manager-0.1.0-arm64.zip",
+      "arch": "arm64",
+      "bytes": 149461929,
+      "sha256": "7feae0416870f551226a48707d02c163fbb5cf2b04a60dca157de9418e7e5b12"
+    },
+    {
+      "name": "School-Manager-0.1.0-x64.dmg",
+      "arch": "x64",
+      "bytes": 153558933,
+      "sha256": "3050003950093ae4502a6764dc7a742d8ad688d8198ed8c9000a1756dd4dbeab"
+    },
+    {
+      "name": "School-Manager-0.1.0-x64.zip",
+      "arch": "x64",
+      "bytes": 153747955,
+      "sha256": "94937af8a3d52b000fdc792418b5524c0037c3289ab8c6f38ba4a9743abaab5b"
+    }
+  ]
+}

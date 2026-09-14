@@ -38,15 +38,24 @@ Packaged data normally resides at `~/Library/Application Support/School Manager/
 
 Closing the only window intentionally quits this single-school application after tracked work finishes. Cmd+Q also quits. Retain verified backups outside the same disk; FileVault/OS accounts protect local storage, not an encrypted database format.
 
+## Current local candidates
+
+DMG/ZIPs for both architectures were refreshed from clean commit `93bfcb2af9e98cd9ea39842cff9fe901835c3036` on2026-09-14 UTC. This replaces the old local archives from `1837bfa` and includes the restore/KDF/shutdown and offline-recovery startup changes. The operator recovery CLI still requires the trusted checkout; it is not a packaged wizard.
+
+[Exact source revision, file sizes and SHA-256 inventory](releases/macos-0.1.0-93bfcb2.json).
+
+Version/filenames remain0.1.0: do not mix older files/checksums with this inventory. A later rebuild may produce different archive hashes even from the same source. Nothing was published, signed or notarized.
+
 ## Evidence and remaining acceptance
 
 Locally on Apple Silicon/macOS26.5.2:
 
-- Both arm64 and x64 DMG/ZIP packages built successfully.
+- Both arm64 and x64 DMG/ZIP packages built successfully; all four SHA-256 manifest checks passed.
+- All70 compiled files in each ASAR and35 migration files per bundle matched the current local build/source byte-for-byte.
 - DMG checksums verified with `hdiutil verify`; ZIP contents passed `unzip -tq`.
 - Main executables inspected as arm64 and x86_64 respectively.
 - Core Electron E2Es and the arm64 packaged-ASAR helper/native SQLite smoke are checked separately; the latter uses an isolated development host and never launches a real packaged user profile.
 
 CI now builds both Mac package architectures and uploads DMG/ZIP artifacts when the existing macOS job runs. The workflow has not been run remotely; nothing is pushed automatically.
 
-Still required: a clean-account installed-app test, downloaded/quarantined DMG behavior, native dialogs, upgrade/restart/data retention, Intel hardware execution and minimum-OS checks. Signing/notarization, the intermittent login issue, restore commit stalls, abnormal recovery and cold/large-storage acceptance are not solved by packaging. See [restore evidence](RESTORE_RESPONSIVENESS.md).
+Still required: a clean-account installed-app test, downloaded/quarantined DMG behavior, native dialogs, upgrade/restart/data retention, Intel hardware execution and minimum-OS checks. Signing/notarization, the intermittent login issue and remaining cold/large-storage/physical interruption acceptance are not solved by packaging. Measured warm restore stalls were reduced and synthetic failure drills passed; those are separate, bounded results, not installed acceptance. See [restore evidence](RESTORE_RESPONSIVENESS.md).
