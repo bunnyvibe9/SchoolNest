@@ -48,7 +48,7 @@ An unsigned macOS arm64 package was also built, and the same focused test passed
 
 ```sh
 CSC_IDENTITY_AUTO_DISCOVERY=false yarn electron-builder --mac --arm64 --dir --publish never
-SCHOOL_TEST_RESTORE_WORKER="$PWD/release/mac-arm64/School Manager.app/Contents/Resources/app.asar/out/main/restore-worker.cjs" yarn playwright test tests/e2e/restore-process.spec.ts
+SCHOOL_TEST_RESTORE_WORKER="$PWD/release/mac-arm64/SchoolNest.app/Contents/Resources/app.asar/out/main/restore-worker.cjs" yarn playwright test tests/e2e/restore-process.spec.ts
 ```
 
 This checks ASAR/helper packaging on macOS, not installed-Windows acceptance or a full installed-app smoke test.

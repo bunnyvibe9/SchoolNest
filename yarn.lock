@@ -6081,9 +6081,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"school-manager@workspace:.":
+"schoolnest@workspace:.":
   version: 0.0.0-use.local
-  resolution: "school-manager@workspace:."
+  resolution: "schoolnest@workspace:."
   dependencies:
     "@eslint/js": "npm:^9.39.0"
     "@playwright/test": "npm:^1.58.0"

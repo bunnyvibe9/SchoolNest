@@ -33,7 +33,7 @@ try {
       readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
     )
     for (const architecture of architectures) {
-      const stem = `School-Manager-${version}-${architecture}`,
+      const stem = `SchoolNest-${version}-${architecture}`,
         lines = []
       for (const ext of ['dmg', 'zip']) {
         const name = `${stem}.${ext}`,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import schoolnestIcon from '../../assets/schoolnest.svg'
   import type { Snippet } from 'svelte'
   let {
     schoolName,
@@ -9,7 +10,8 @@
 
 <header>
   <div class="row">
-    <span class="brand">School Manager</span><span class="school-name">{schoolName}</span>
+    <span class="brand"><img src={schoolnestIcon} width="28" height="28" alt="" />SchoolNest</span
+    ><span class="school-name">{schoolName}</span>
   </div>
   <div class="row"><span class="muted">{context}</span>{@render children?.()}</div>
 </header>

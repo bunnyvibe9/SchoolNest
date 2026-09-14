@@ -1,9 +1,9 @@
 {
-  "name": "school-manager",
+  "name": "schoolnest",
   "version": "0.1.0",
   "private": true,
   "description": "Local-first school management desktop application",
-  "author": "School Manager",
+  "author": "SchoolNest",
   "type": "module",
   "main": "out/main/main.cjs",
   "packageManager": "yarn@4.9.4",
@@ -12,6 +12,7 @@
   },
   "scripts": {
     "dev": "yarn native:electron && electron-vite dev",
+    "icons": "node scripts/generate-icons.mjs",
     "build": "yarn typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && svelte-check --tsconfig ./tsconfig.web.json",

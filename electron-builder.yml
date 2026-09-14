@@ -1,28 +1,32 @@
 appId: th.schoolmanager.desktop
-productName: School Manager
+productName: SchoolNest
 directories:
   output: release
 files:
   - out/**/*
   - package.json
 extraResources:
+  - from: build/icon.png
+    to: icon.png
   - from: src/main/database/migrations
     to: migrations
 asar: true
 asarUnpack:
   - node_modules/better-sqlite3/**/*
 mac:
+  icon: build/icon.icns
   category: public.app-category.education
   minimumSystemVersion: '13.0'
   identity: null
   notarize: false
-  artifactName: School-Manager-${version}-${arch}.${ext}
+  artifactName: SchoolNest-${version}-${arch}.${ext}
   target:
     - target: dmg
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]

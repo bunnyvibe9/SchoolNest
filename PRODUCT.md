@@ -1,4 +1,4 @@
-# School Manager
+# SchoolNest
 
 <!-- impeccable:product-schema 1 -->
 

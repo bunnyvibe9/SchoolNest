@@ -22,6 +22,7 @@ import { AttendanceService } from './services/attendance.service'
 import { TimetableService } from './services/timetable.service'
 import { app, BrowserWindow, dialog, protocol } from 'electron'
 import { join, resolve } from 'node:path'
+import { profilePath } from './profile-path'
 import { openDatabase } from './database/database'
 import { backupBeforeMigration } from './database/prepare'
 import { registerAppProtocol, secureWindow, windowSecurity } from './security'
@@ -40,15 +41,13 @@ import { StudentService } from './services/student.service'
 import { EnrollmentService } from './services/enrollment.service'
 import { AcademicService } from './services/academic.service'
 
-app.setName('School Manager')
-// Explicit test directory is accepted only in unpackaged builds, never through renderer input.
-if (!app.isPackaged)
-  app.setPath(
-    'userData',
-    process.env.SCHOOL_TEST_USER_DATA
-      ? resolve(process.env.SCHOOL_TEST_USER_DATA)
-      : resolve('.local/development'),
-  )
+app.setName('SchoolNest')
+app.setAppUserModelId('th.schoolmanager.desktop')
+// Set the stable profile before single-instance locking; packaged builds ignore test overrides.
+app.setPath(
+  'userData',
+  profilePath(app.isPackaged, app.getPath('appData'), process.env.SCHOOL_TEST_USER_DATA),
+)
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ])
@@ -150,14 +149,19 @@ if (!app.requestSingleInstanceLock()) {
         const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
         const origin = devUrl ? new URL(devUrl).origin : 'app://school'
         if (!devUrl) registerAppProtocol(join(__dirname, '../renderer'))
+        const icon = app.isPackaged
+          ? join(process.resourcesPath, 'icon.png')
+          : resolve('build/icon.png')
+        if (process.platform === 'darwin') app.dock?.setIcon(icon)
         window = new BrowserWindow({
+          icon,
           width: 1440,
           height: 900,
           minWidth: 1280,
           minHeight: 720,
           show: false,
           backgroundColor: '#ffffff',
-          title: 'School Manager',
+          title: 'SchoolNest',
           autoHideMenuBar: true,
           webPreferences: {
             ...windowSecurity,
@@ -207,7 +211,7 @@ if (!app.requestSingleInstanceLock()) {
       } catch (error) {
         log('startup-failed', error)
         dialog.showErrorBox(
-          'ไม่สามารถเปิด School Manager',
+          'ไม่สามารถเปิด SchoolNest',
           'ฐานข้อมูลหรือไฟล์แอปไม่พร้อมใช้งาน ข้อมูลเดิมไม่ได้ถูกลบ กรุณาติดต่อผู้ดูแลและตรวจสอบ logs ก่อนลองอีกครั้ง',
         )
         app.quit()

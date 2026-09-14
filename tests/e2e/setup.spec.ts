@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 test('sandboxed desktop setup, login and persistent school', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'school-e2e-'))
+  const root = mkdtempSync(join(tmpdir(), 'school-e2e-'))
+  const folder = join(root, 'new-profile')
   const launch = () =>
     electron.launch({ args: ['.'], env: { ...process.env, SCHOOL_TEST_USER_DATA: folder } })
   const app = await launch()
@@ -13,6 +14,16 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     const rendererErrors: string[] = []
     page.on('pageerror', (error) => rendererErrors.push(error.message))
     await expect(page.getByRole('heading', { name: 'ยินดีต้อนรับ' })).toBeVisible()
+    await expect(page).toHaveTitle('SchoolNest')
+    await expect(page.locator('.brand')).toHaveText('SchoolNest')
+    expect(
+      await page
+        .locator('.brand img')
+        .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+    ).toBe(true)
+    expect(
+      await app.evaluate(({ app }) => ({ name: app.getName(), profile: app.getPath('userData') })),
+    ).toEqual({ name: 'SchoolNest', profile: folder })
     const isolated = await page.evaluate(() => ({
       require: typeof Reflect.get(window, 'require'),
       process: typeof Reflect.get(window, 'process'),
@@ -181,6 +192,6 @@ test('sandboxed desktop setup, login and persistent school', async () => {
     ).toMatchObject({ success: true, data: { theme: 'dark' } })
   } finally {
     await restarted.close()
-    rmSync(folder, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   }
 })

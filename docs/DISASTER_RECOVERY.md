@@ -14,7 +14,7 @@ The operator tool and small synthetic cold-start/corrupt-profile drill have been
 
 ## 1. Stop and preserve
 
-1. Close **every School Manager process**, including development instances/helpers, and verify they stopped. Do not run the recovery/native rebuild command beside a running app. If a process cannot stop normally, escalate before touching its files.
+1. Close **every SchoolNest process (including older School Manager instances)**, including development instances/helpers, and verify they stopped. Do not run the recovery/native rebuild command beside a running app. If a process cannot stop normally, escalate before touching its files.
 2. Locate the actual deployed userData directory from inventory/support. Typical locations are `~/Library/Application Support/School Manager/` on Mac and `%APPDATA%\School Manager\` on Windows, but verify the installed location rather than guessing.
 3. Preserve the **entire stopped profile**: `school.db`, any `-wal`, `-shm`, `-journal`, `.restore`, restore journal, backups, logs and other files. Never delete sidecars or copy just a live primary. Preserve unreadable/corrupt files as evidence; they may contain newer recoverable data.
 4. Work from a separate known-good finalized backup. The command refuses source sidecars and WAL-mode headers, even if a cleanly closed WAL database has no sidecar. Do not force journal-mode conversion on the original evidence. Missing sidecars from a copied live primary cannot be reconstructed by this command.

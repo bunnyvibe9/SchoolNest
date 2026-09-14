@@ -211,6 +211,10 @@ input[type='radio'] {
   background: var(--bg-subtle);
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   font: 600 18px var(--font-sans);
 }
 .auth-content {

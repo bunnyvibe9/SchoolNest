@@ -104,7 +104,7 @@
   </main>
 {:else if !status.initialized}<Setup oncomplete={initialize} />
 {:else if !user}<Login
-    schoolName={status.schoolName ?? 'School Manager'}
+    schoolName={status.schoolName ?? 'SchoolNest'}
     onlogin={(value) => {
       user = value
       error = ''

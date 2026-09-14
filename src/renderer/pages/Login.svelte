@@ -1,4 +1,5 @@
 <script lang="ts">
+  import schoolnestIcon from '../assets/schoolnest.svg'
   import Button from '../components/ui/Button.svelte'
   import TextInput from '../components/ui/TextInput.svelte'
   import FormControl from '../components/ui/FormControl.svelte'
@@ -30,7 +31,7 @@
 <div class="auth-shell">
   <aside class="auth-aside">
     <div>
-      <div class="brand">School Manager</div>
+      <div class="brand"><img src={schoolnestIcon} width="36" height="36" alt="" />SchoolNest</div>
       <p class="muted">ระบบบริหารจัดการโรงเรียน</p>
     </div>
     <div class="stack">

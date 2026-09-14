@@ -39,7 +39,7 @@ async function main() {
   })
   if (values.help) {
     console.log(
-      'yarn recovery:prepare --source BACKUP --destination NEW_FOLDER --school-id UUID --sha256 SHA256\nOperator-only. Close School Manager. Never replaces or activates an existing profile.\nDefault: hidden credential prompts. --credentials-stdin: bounded JSON for supervised automation only.',
+      'yarn recovery:prepare --source BACKUP --destination NEW_FOLDER --school-id UUID --sha256 SHA256\nOperator-only. Close SchoolNest (including any older School Manager instance). Never replaces or activates an existing profile.\nDefault: hidden credential prompts. --credentials-stdin: bounded JSON for supervised automation only.',
     )
     return
   }

@@ -1,4 +1,6 @@
-# School Manager
+# SchoolNest
+
+Formerly School Manager. The display/package name changed; installed data remains in the legacy **School Manager** profile directory and the application ID stays `th.schoolmanager.desktop`. Do not move or rename the data folder. See [branding and icons](docs/BRANDING.md).
 
 Local-first school administration desktop app. Thai-first GitHub / Primer-inspired interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
 
