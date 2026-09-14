@@ -40,10 +40,17 @@ For kill checkpoints, the test wrapper sends a checkpoint after the actual renam
 - Snapshot creation refuses publication on the full filesystem; the source remains intact.
 - After deleting only the filler, snapshot creation and offline restore succeed. Original and safety hashes remain exact and the installed snapshot passes integrity/FK/school checks.
 
-The backup source is a separate host-side database; its primary and WAL hashes are checked across the failed destination attempt. Live primary writes/checkpoints on a full volume are not exercised. This covers a small APFS filesystem at capacity, not SQLite write failure at every page, a full physical SSD, storage hardware failure, slow/removable/network storage, or Windows directory durability. Fsync fault cases above are injected errors, not physical I/O failures.
+For publication, the backup source is a separate host-side database; its primary and WAL hashes are checked across the failed destination attempt.
+
+Two additional cases exercise the live primary on its own full image:
+
+- **Transaction commit failure:** authenticate normally and call the real `SchoolService.update`. Both the school UPDATE and audit INSERT execute before commit returns `SQLITE_FULL`. The transaction ends, the entire previous school DTO/version and audit rows remain unchanged, and integrity/FK checks pass. Freeing only the filler allows the same versioned request to save exactly one audit event, checkpoint and survive reopen.
+- **Checkpoint failure:** retain over4MiB of committed WAL using a test-only automatic-checkpoint override and synthetic audit payload. A real checkpoint returns `SQLITE_FULL` while the committed school/audit data remain readable. Closing while still full retains the WAL. After freeing the filler, reopen/checkpoint/reopen preserves the committed school name, audit count and exact payload, with integrity/FK checks passing.
+
+These are Node SQLite/service tests, not desktop IPC/error-dialog acceptance. The checkpoint case is a small synthetic WAL, not the outstanding large-WAL responsiveness benchmark. This covers a small APFS filesystem at capacity, not SQLite write failure at every page, a full physical SSD, storage hardware failure, slow/removable/network storage, or Windows directory durability. Fsync fault cases above are injected errors, not physical I/O failures.
 
 ## Evidence and remaining gates
 
-Local macOS arm64 verification: ten process/error cases plus one bounded-volume case. The first image-test attempt used an invalid `hdiutil create -format` combination and stopped before creating/mounting an image; the retained diagnostic is `.local/diagnostics/storage-full-first-failure.log`. The command was corrected to the documented blank-image `-type UDIF`; no application fix or timeout increase was needed.
+Local macOS arm64 verification: ten process/error cases plus three bounded-volume cases. With the volume opt-in,295 tests across38 files passed, plus11 Electron E2Es; no production algorithm changes were needed. The first image-test attempt used an invalid `hdiutil create -format` combination and stopped before creating/mounting an image; the retained diagnostic is `.local/diagnostics/storage-full-first-failure.log`. The command was corrected to the documented blank-image `-type UDIF`; no application fix or timeout increase was needed.
 
 Still open: installed Windows/macOS acceptance, physical power interruption, startup Main-gap timing, large outstanding WAL, daily/pre-migration failures, broader school datasets and cold/slow disks. See [restore responsiveness](RESTORE_RESPONSIVENESS.md) and the [operator disaster-recovery runbook](DISASTER_RECOVERY.md). Green drills do not make the app the sole real-school system of record.
