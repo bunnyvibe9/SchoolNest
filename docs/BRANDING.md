@@ -9,7 +9,7 @@ SchoolNest replaces the **School Manager** display name. The school building mar
 - Packaged userData remains `School Manager` under Electron's OS `appData` path, explicitly selected **before** single-instance locking. Database/backups/logs are not moved or copied.
 - Development stays at `.local/development`. Packaged builds continue ignoring `SCHOOL_TEST_USER_DATA`.
 - Database name, IPC/origin identifiers and school/account IDs are unchanged. No migration is required.
-- The local checkout directory is not renamed while tools are using it. A future GitHub repository can be named `schoolnest`; none has been created or pushed.
+- The local checkout directory is not renamed while tools are using it. The public repository is [nattapon021099/schoolnest](https://github.com/nattapon021099/schoolnest); the local folder name does not determine the application identity.
 
 Typical packaged paths remain `~/Library/Application Support/School Manager/` and `%APPDATA%\School Manager\`. Do not rename these folders to SchoolNest.
 

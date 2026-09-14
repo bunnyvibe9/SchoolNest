@@ -1,0 +1,35 @@
+{
+  "releaseTag": "v0.1.0-beta.1",
+  "appVersion": "0.1.0",
+  "buildSourceCommit": "0eca19ba07e598b6d02593c2eebfefb2c347bd50",
+  "status": "unsigned-pilot",
+  "verifiedAt": "2026-09-14T05:52:56.643Z",
+  "compiledFilesMatchedPerAsar": 70,
+  "notes": "Source implementation at buildSourceCommit; publication commits only add documentation. Not signed/notarized or installed-platform accepted.",
+  "artifacts": [
+    {
+      "name": "SchoolNest-0.1.0-arm64.dmg",
+      "arch": "arm64",
+      "bytes": 149227833,
+      "sha256": "b3bccdaa870c58338944525887f8eb4c0d9153e064d641ba247eb47c29d3b17c"
+    },
+    {
+      "name": "SchoolNest-0.1.0-arm64.zip",
+      "arch": "arm64",
+      "bytes": 149303549,
+      "sha256": "322e61ff158374c400df3a21269f48493535ef4f371b01bdb083991d3071e632"
+    },
+    {
+      "name": "SchoolNest-0.1.0-x64.dmg",
+      "arch": "x64",
+      "bytes": 153504809,
+      "sha256": "20cbe181f280e30cf58fb318d9e2ef1de5c6524586b94aa596a781a162792f2b"
+    },
+    {
+      "name": "SchoolNest-0.1.0-x64.zip",
+      "arch": "x64",
+      "bytes": 153589575,
+      "sha256": "2469f4567459e0d2d710167b5249c04709477590a79572fddec3e649f9a3c362"
+    }
+  ]
+}

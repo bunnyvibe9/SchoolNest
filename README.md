@@ -1,151 +1,142 @@
-# SchoolNest
+<p align="center">
+  <img src="src/renderer/assets/schoolnest.svg" width="112" height="112" alt="SchoolNest schoolhouse icon" />
+</p>
 
-Formerly School Manager. The display/package name changed; installed data remains in the legacy **School Manager** profile directory and the application ID stays `th.schoolmanager.desktop`. Do not move or rename the data folder. See [branding and icons](docs/BRANDING.md).
+<h1 align="center">SchoolNest</h1>
+<p align="center"><strong>Your school's daily work, in one local-first desktop app.</strong><br />ระบบบริหารจัดการโรงเรียนบนเดสก์ท็อป — ข้อมูลอยู่บนเครื่องของคุณ</p>
+<p align="center">
+  <a href="https://github.com/nattapon021099/schoolnest/releases/tag/v0.1.0-beta.1">Download pilot release</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
-Local-first school administration desktop app. Thai-first GitHub / Primer-inspired interface; Electron + Svelte 5 + TypeScript + Tailwind 4; Drizzle + better-sqlite3 + Zod. No REST server, Express or SvelteKit.
+SchoolNest brings student records, academic planning, attendance, grades and school billing into a Thai-first desktop workspace. It runs on a local SQLite database without a cloud account or application server.
 
-> Work in progress, not a production release. Implemented: secured desktop foundation, reusable generic UI components, migrated database, atomic first-run school setup, login/logout, school editing, paginated user management, password reset, role editing, academic calendars, staff/teacher profiles, classrooms, subjects, assigned courses, overlap-safe weekly timetables, roster-snapshot attendance workflows, weighted assessments, grading-scheme management, decimal score entry and immutable finalized grade revisions, fee types, saved invoice drafts, numbered invoices, payment allocations and live balances, student/guardian records and account links, enrollment and classroom history, and scoped Main-process permission checks. Remaining milestones are tracked in [IMPLEMENTATION.md](IMPLEMENTATION.md). Do not enter real student data yet.
+> **Pilot release — not a production certification.** Core workflows are implemented and tested, but installed-platform acceptance, signing and broader recovery/performance checks remain open. Evaluate with synthetic data first; any supervised real use should run alongside established records with independent backups. Do not use this pilot as the school's only system of record.
 
-## Requirements
+![SchoolNest role-management workspace in dark mode](docs/assets/workspace-dark.png)
+_Actual desktop UI with synthetic test data. Light, dark and system appearance are supported._
 
-- Node.js 22.12–22.x (tested on 22.23.1)
-- Yarn; this repository includes Yarn 4.9.4 and redirects Yarn Classic automatically
-- Native build fallback: Python 3 and C++ build tools (Visual Studio Build Tools on Windows; Xcode Command Line Tools on macOS)
-- Distribution targets: Windows x64 and macOS 13+ (Apple Silicon/Intel); current runtime checks are on macOS arm64
+## Download
 
-## Install and development
+**[SchoolNest v0.1.0-beta.1 →](https://github.com/nattapon021099/schoolnest/releases/tag/v0.1.0-beta.1)**
 
-```bash
-yarn
+| Platform                  | Installer                                                                                                      | App archive                                                                                                    | Verification                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| macOS 13+ · Apple Silicon | [DMG](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.dmg) | [ZIP](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.zip) | [SHA-256](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.sha256) |
+| macOS 13+ · Intel         | [DMG](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.dmg)   | [ZIP](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.zip)   | [SHA-256](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.sha256)   |
+| Windows x64               | Build target configured; **no Windows installer in this release**                                              | —                                                                                                              | Installed validation pending                                                                                          |
+
+Both Mac architectures are packaged separately. Intel execution and the declared minimum OS still need validation. App/package version is `0.1.0`; the GitHub tag identifies this distribution as a beta.
+
+### Install on macOS
+
+1. Select Apple Silicon or Intel from **About This Mac**, then download the matching DMG and checksum file.
+2. Verify the downloaded file against its listed SHA-256. To check both DMG and ZIP together, download both alongside the manifest and run:
+   ```sh
+   shasum -a 256 -c SchoolNest-0.1.0-arm64.sha256
+   # Intel: SchoolNest-0.1.0-x64.sha256
+   ```
+3. Copy **SchoolNest.app** into Applications, eject the DMG, then open the app.
+4. Create the school and your own administrator account. **There is no default administrator password.**
+
+**These builds are unsigned and not notarized.** Gatekeeper may block them. Only for an artifact you trust and have verified, use the per-app **Privacy & Security → Open Anyway** option if permitted. Never disable Gatekeeper globally or recursively remove quarantine. Checksums verify integrity, not publisher identity. See the [Mac installation guide](docs/MACOS.md).
+
+Already using **School Manager**? Read the [rename/upgrade notes](docs/BRANDING.md) first. The data folder and application ID are intentionally unchanged; do not rename the data directory.
+
+## Features
+
+| Area                 | Workflows                                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Students & guardians | Student records, shared guardians, account links, annual enrollment, transfers and retained classroom history                       |
+| Academic planning    | Years/terms, staff and teachers, classrooms, subjects, courses, teaching assignments and conflict-checked timetables                |
+| Attendance & grades  | Dated roster snapshots, scheduled/ad-hoc attendance, assessments, decimal scores, grading schemes and immutable finalized revisions |
+| School finance       | Fee types, saved invoice drafts, numbered invoices/receipts, partial payments, allocations, reversals, balances and debt aging      |
+| Administration       | Users, scoped roles, school settings, account appearance, permission-filtered dashboards and audit metadata                         |
+| Data operations      | Scoped CSV/XLSX exports, validated create-only student imports, manual/daily/pre-migration backups and same-school restore          |
+
+**Designed for one school and one local application instance.** The current interface is Thai-first, with Asia/Bangkok business dates and THB amounts. There is no cloud synchronization, shared network database, multi-school tenancy or student/parent self-service portal.
+
+## Data protection and recovery
+
+- Main-process validation and scoped authorization protect every exposed operation. Passwords use salted scrypt; sessions stay in memory.
+- Electron uses context isolation, sandboxed renderers, disabled Node integration and a fixed preload API.
+- Business changes use transactions, version checks and audits. Backups use SQLite's online backup API rather than copying a live database file alone.
+- **Database files and backups are not encrypted by the app.** Use OS account protection, FileVault/BitLocker and protected off-device backups. Local login is not protection against filesystem administrators.
+- In-app restore requires a usable initialized database and an authorized account. An operator-only [offline recovery procedure](docs/DISASTER_RECOVERY.md) covers an unreadable primary or a new installation using a trusted backup and backup-era credentials; it is not a password-reset wizard.
+
+Packaged data remains under `~/Library/Application Support/School Manager/` on macOS or `%APPDATA%\School Manager\` on Windows. Do not move a live `school.db` alone, delete WAL/SHM files, or keep your only backup on the same disk.
+
+## Development
+
+Requires **Node.js 22.12–22.x**, bundled **Yarn 4.9.4**, and native build tools if a prebuilt SQLite binary is unavailable: Python 3 plus Xcode Command Line Tools on Mac or Visual Studio Build Tools on Windows.
+
+```sh
+git clone https://github.com/nattapon021099/schoolnest.git
+cd schoolnest
+corepack enable
+yarn install --immutable
 yarn dev
 ```
 
-The first launch creates a migrated, empty database and opens the setup wizard. Create your own administrator password (12–128 characters), then log in. No default production password exists.
+Development uses `.local/development`, separate from the installed profile. First launch opens the setup wizard. `yarn db:seed` creates a separate synthetic demo at `.local/demo` and prints a random one-time demo password; it refuses an existing demo database. See [database/demo instructions](docs/TECHNICAL_REFERENCE.md#database-and-migrations).
 
-## Checks and build
+### Checks and packaging
 
-```bash
+```sh
 yarn typecheck
 yarn lint
 yarn format:check
 yarn test
 yarn test:e2e
 yarn build
-yarn dist:win
-yarn dist:mac all   # on macOS: separate arm64/x64 DMG + ZIP packages
+
+# Build on the matching OS
+yarn dist:mac all     # separate Apple Silicon / Intel DMG + ZIP
+yarn dist:win        # Windows x64 NSIS installer
+yarn icons           # regenerate committed icons on macOS
 ```
 
-`test` rebuilds the native dependency for Node and restores Electron compatibility even after test failures; `test:e2e` rebuilds for Electron and launches the real built app with isolated temporary userData. `yarn dev` also ensures the Electron native build is ready. If switching runtimes manually, run `yarn native:electron` before launching Electron. Close the running app before dependency rebuilds or migration commands.
+Close development apps before rebuilding native dependencies. `yarn test` switches SQLite to the Node ABI and restores Electron afterward; `yarn test:e2e` rebuilds for Electron and uses temporary profiles. Do not run these native-build commands concurrently.
 
-`dist:win` must be built and smoke-tested on Windows. It produces an unsigned NSIS installer under `release/`; SmartScreen warnings are expected. macOS DMG/ZIP distribution is also configured, unsigned and not notarized; see [Mac build/install instructions and limitations](docs/MACOS.md). Build success does not establish installed-app acceptance on either OS.
+**Verified locally:** 297 tests across 39 files with three explicit bounded-storage cases enabled, 11 Electron E2Es, and separate arm64 packaged-ASAR helper/KDF checks. Ordinary tests skip the three opt-in image tests. These figures are local evidence, not a claim that GitHub CI or installed Windows/Intel acceptance has passed.
 
-For opt-in large-file measurements, run `yarn bench:restore`. Its default mode uses isolated synthetic snapshots without committing a restore. See [restore responsiveness measurements](docs/RESTORE_RESPONSIVENESS.md) for disk requirements, raw evidence and limitations. Preparation now runs in an Electron utility process with unchanged validation. `yarn bench:restore --backups` measures manual backup and retained-safety reveal; their validation now runs off Main, with publication and session checks retained. The explicit `yarn bench:restore --commit` mode performs real commit/recovery cycles only in its owned temporary school, with stubbed confirmation and supervised relaunch. Commit file checks/intent run in helpers and shared password derivation runs in a bounded worker thread, reducing the ~300MiB worst Main gap from660.1ms to29.1ms in this warm-cache fixture. Daily/startup phase, abnormal recovery and installed Windows/macOS acceptance remain open.
-
-### Login reliability investigation
-
-An earlier intermittent first-login timeout remains unresolved. Reproduce with `yarn test:e2e tests/e2e/login-stability.spec.ts --repeat-each=10` (100 login/reload cycles). The original academics scenario also captures failures. These checks use isolated synthetic data, no login retries, and a five-second post-login navigation checkpoint so diagnostics run before the test deadline.
-
-`test-results/` contains real `login-state.json` and bounded sanitized log files, written before fixture cleanup and attached to the report. State includes input presence/validity—not input values, database contents or IPC payloads. The focused test verifies the saved artifact contains no fixture password. Copy failed-run artifacts before rerunning: Playwright recreates its output directory. Passing repetitions do not establish a root cause or close the release gate.
-
-## Database and migrations
-
-Production: `school.db` in Electron's `userData` folder. Development: `.local/development/school.db` (also the development `userData`). Tests use temporary directories. UUIDs are application-generated v4 TEXT; timestamps are UTC ISO 8601; school business dates are Gregorian `YYYY-MM-DD`.
-
-Every connection enables foreign keys, WAL, a 5000ms busy timeout and NORMAL synchronous mode. There is one writer/application instance; do not place this database on a network share.
-
-```bash
-yarn db:generate
-yarn db:migrate
+```sh
+# macOS only: fills its own bounded images, never the host volume
+SCHOOL_STORAGE_FAULTS=1 yarn test tests/storage-full.test.ts
 ```
 
-Edit Drizzle schema, generate and review SQL, then commit both SQL and metadata. Migrations live only in `src/main/database/migrations`. No runtime `CREATE TABLE` or schema push. Startup applies committed migrations; a pending migration on an existing database first creates a verified online backup. Startup refuses a database with a newer migration timestamp.
+Remaining checks include large-WAL/startup responsiveness, cold/slow storage, daily/pre-migration failure coverage, installed upgrades and physical power interruption. An earlier intermittent login timeout still lacks a confirmed root cause. See the [failure-drill evidence](docs/RECOVERY_FAILURE_TESTS.md) and [implementation status](IMPLEMENTATION.md).
 
-`db:migrate` targets development only. `yarn db:seed` creates a synthetic school in `.local/demo` with five teachers, four levels, three classrooms, five subjects, fifteen assigned courses with weekly timetables, thirty students, fifteen shared guardians and annual enrollments. It refuses existing databases and prints a random one-time development password. Up to fifteen scheduled attendance sessions and one ad-hoc session are seeded once their dates arrive. Forty-five assessment definitions are included. Once semester start dates arrive, up to forty-five score sheets and one finalized course result are seeded. Two fee types and thirty invoices (including three cancellations) are also seeded. Three invoice drafts (including one cancellation) demonstrate future billing plans. Eighteen payments (including three cancellations) demonstrate full and partial allocations. This command never seeds production. To open the demo, set `SCHOOL_TEST_USER_DATA` to the absolute `.local/demo` directory before `yarn dev`; this override is ignored in packaged builds.
-
-## Architecture and structure
+## Architecture
 
 ```text
-src/main/       Electron lifecycle, protocol, database, repositories, services, IPC
-src/preload/    Fixed-channel contextBridge API, no generic invoke
-src/renderer/  Svelte pages and reusable UI controls; no Node imports
-src/shared/    Zod input schemas, permission catalog and serializable DTOs
-scripts/       Development migrations, seed and native build tools
-tests/         Temporary-SQLite integration tests and Electron E2E
+Svelte renderer → contextBridge → fixed IPC → service → repository → Drizzle → SQLite
 ```
 
-IPC returns `AppResult<T>` and validates both main-frame sender/origin and payload. Main checks session permissions and resource scope. Administrative operations require school scope; assigned/own grants cannot silently become school-wide access. Account DTOs expose no password hashes. The last active super-admin and the immutable root role are protected, and administrators cannot grant or reset accounts above their own permissions. Teacher accounts require a matching active employee profile. Assigned academic reads are filtered by teaching relationships, including direct IDs and reference pickers; picker responses omit HR contact data. Accounts can link at most one employee, student or guardian profile, enforced by Main validation and a database constraint. Student/parent roles require the corresponding school-owned profile; neither has default permissions or a self-service portal. Active student accounts must be disabled before archiving their student record. Profile changes invalidate sessions, and account versions advance even within the same millisecond. Erroneous enrollment closures can be reopened with a reason, restoring the original room interval within its academic year rather than creating a new admission after a gap. Main rechecks active student/year/room, future seat reservations and affected attendance/score sheets. Reopening and its audit commit together; the prior closure reason and cancelled snapshots remain preserved. Enrollments support audited correction of any transfer's date or destination, including earlier transfers and closed enrollments, without reopening membership or changing later transfers. Capacity checks exclude the student's own intervals and account for extensions in the prior room. Only attendance/score rosters within changed membership intervals must be cancelled; unaffected boundary snapshots remain valid. Corrections stay strictly between neighboring history boundaries and preserve closure status, date and reason. Fully elapsed intervals can reference archived students, rooms and years; intervals extending into the present/future still require active room/year context. Transfer cancellation retains the original row, membership dates and reason with cancellation metadata, restores its interval to the previous room, and rechecks capacity and affected attendance/score rosters. It works on active and closed enrollments without changing later transfers or closure metadata. Cancelled rows are shown separately and excluded from membership, seat counts and teacher assignment scope; they cannot be edited or restored in place. Student and enrollment mutations require school-wide permissions; teacher student reads use current dated classroom/course assignments. Weekly timetables repeat throughout their semester and reject classroom or teacher overlaps, including assistant teachers and teacher reassignment. Assigned teachers can read their schedules; school-wide academic managers can edit them. Course context and semester dates are locked once timetable records exist. Attendance sessions snapshot rosters from dated classroom history and preserve student names. Drafts may contain unmarked students; completion requires an explicit status for everyone. Reopening and cancellation require reasons, with transactional audit. Assigned course and homeroom teachers can access their sessions. Backdated enrollment changes that affect live sessions are blocked until those sessions are cancelled; replacement sessions preserve the old history. Assessment setup enforces course-scoped grade permissions, two-place decimal inputs and an active-weight total no greater than 100%. Score sheets snapshot dated rosters, keep blanks distinct from zero and validate complete-roster saves. Finalization requires complete scores and exactly 100% weights, calculates with decimal.js and freezes the inputs, grading ranges and results. Weighted percentage is rounded half-up to two places before scaling and rounding course points. Preview fingerprints prevent stale finalization. Audited reopening retains prior immutable revisions; score cancellation preserves old sheets. Finalized results lock score/assessment changes, and live sheets protect backdated enrollment history. School-wide academic managers can create, copy, edit and archive grading schemes with validated, contiguous ranges. Schemes used by current finalized results are locked; create a copy for a new grading policy or reopen all referencing results first. Active courses also prevent scheme archival. Billing uses school-wide read/manage permissions, decimal-string money and three-place quantities. Invoice lines are rounded half-up to satang before summing; discounts cannot exceed the subtotal. Main validates previews and atomically issues numbered invoices with immutable school/student/line snapshots and request-ID deduplication. Cancellation preserves the number, contents and reason. Payment recording supports cash, transfer and card references, partial payments and up to 100 same-student invoice allocations. Amounts must exactly match allocations and cannot exceed current balances. Numbering, allocations, invoice versions and audit commit together; request IDs deduplicate retries. Cancelling a payment restores its allocated balances while preserving its number and contents. Active payments block invoice cancellation. Start payment entry from an invoice; review and cancel records in the payment workspace. Invoice lists show live balances and can filter outstanding documents. Saved invoice drafts can be reopened, edited, cancelled and issued once. They require a valid student, dates and lines; future issue dates can be saved but not issued early. Drafts receive no invoice number and do not affect balances. Issuance revalidates current references and requires the latest saved version; draft transitions, invoice numbering and audits commit together. The finance report shows current all-time billed, allocated-paid and outstanding totals, plus six aging buckets from not-yet-overdue through over 120 days. It requires school-wide billing-read permission, excludes drafts/cancelled invoices and reversed payments, and calculates aging using today's Asia/Bangkok date. Integer-satang SQL sums return decimal strings without JavaScript safe-integer rounding. It is not a historical as-of statement; invoice summaries and payment allocations can be exported through the export hub. Student details include permission-gated attendance, finalized-grade and billing history. Attendance history shows only that student's snapshots within accessible courses, including unmarked and cancelled records. Grade history projects only the target student's result from immutable revisions within authorized courses, distinguishes reopened revisions from current results, and excludes unfinalized scores. Billing history reuses school-scoped invoice/payment APIs, shows balances and allocations, and links to the finance workspaces; student-profile access alone grants none of these histories. Attendance also supports ad-hoc course sessions with explicit times and an immutable creation reason. These record attendance without changing the weekly timetable; the same dated-roster, classroom-overlap, permission and correction rules apply. Ad-hoc history locks course context and semester dates even when no timetable exists. Dated timetable exceptions support cancellation, same-day time overrides and audited restoration. They retain the weekly course, room and teachers; cross-date moves are not supported. Weekly writes and teacher reassignment recheck dated conflicts. Exception changes also check live classroom/teacher attendance, and require cancelling that slot's live attendance first. Cancelled attendance snapshots remain unchanged. Attendance selection is date-aware and omits cancelled occurrences. Exception reads follow academic course scope; writes require school-wide academic management and current parent/exception versions. Sessions are not stored in the renderer or persisted. Passwords use salted scrypt with unchanged parameters/hash format; derivation runs off Main in a short-lived Node thread (one active, at most16 admitted,30-second queue-inclusive deadline). Plaintext passwords cross only a private in-memory port; worker output is discarded. Shutdown drains complete IPC continuations before closing SQLite. Account credentials, request payloads and personal data are excluded from technical logs.
+**Electron · Svelte 5 · TypeScript · Tailwind CSS 4 · Drizzle · better-sqlite3 · Zod**
 
-Electron uses context isolation, disabled Node integration, sandboxing, fixed preload APIs, denied external navigation/windows/permissions and a restricted local `app://school` protocol. Production CSP disallows remote scripts and eval. UI source is original; [Primer](https://primer.style/) is visual inspiration only, not copied GitHub code. Shared controls live in `src/renderer/components/ui` without a brand prefix.
+| Directory      | Responsibility                                                          |
+| -------------- | ----------------------------------------------------------------------- |
+| `src/main`     | Lifecycle, security, IPC, services, repositories, database and recovery |
+| `src/preload`  | Typed, fixed-channel desktop bridge                                     |
+| `src/renderer` | Thai-first pages and reusable UI components                             |
+| `src/shared`   | Validation schemas, permissions and serializable contracts              |
+| `tests`        | SQLite integration, failure drills and real Electron workflows          |
+| `scripts`      | Native builds, migrations, synthetic demo, recovery and packaging       |
 
-## Dashboard
+No internal REST server, Express or SvelteKit. The compact interface is inspired by GitHub/Primer; SchoolNest is independent and is not affiliated with GitHub.
 
-The dashboard uses current SQLite aggregates, not sample data. It requires school-wide `dashboard.read`; student, attendance, grade and finance sections independently require their domain's school-wide read grant. Unauthorized sections are omitted by Main. It shows active student records and today's current-year membership, today's per-session attendance (unmarked is not absent), current-term active-course finalization, and the existing finance totals. Cancelled transfers/sessions and reopened grade revisions do not inflate counts. Refresh reloads one consistent database snapshot; finance remains all-time current status, not historical accounting.
+## Documentation
 
-## CSV/XLSX exports
+- [Product scope](PRODUCT.md) · [Design system](DESIGN.md) · [Implementation and release gates](IMPLEMENTATION.md)
+- [Technical reference](docs/TECHNICAL_REFERENCE.md) — domain rules, imports/exports, settings, backups and architecture details
+- [macOS installation and packaging](docs/MACOS.md) · [Branding and legacy profile compatibility](docs/BRANDING.md)
+- [Offline disaster recovery](docs/DISASTER_RECOVERY.md) · [Failure drills](docs/RECOVERY_FAILURE_TESTS.md) · [Restore performance evidence](docs/RESTORE_RESPONSIVENESS.md)
 
-The export hub saves current student fields (without guardians), attendance snapshots, finalized grade results, invoice summaries or payment allocations. Both domain read and export grants are required; when either is assigned-only, Main applies the narrower assignment scope. Billing exports require school scope. Filters include literal text search, applicable date ranges and optional archived/cancelled/reopened history. Blank attendance marks remain blank, and zero scores remain zero.
+## Feedback and licensing
 
-Files are limited to 10,000 rows and 20 MiB; larger results fail rather than truncate. XLSX stores values as text to preserve identifiers, dates and exact money. CSV is quoted UTF-8 with BOM; import its columns as text in Excel to avoid automatic conversion. Formula-like values receive a leading apostrophe; unsupported control characters and overlong cells are rejected.
+Report reproducible bugs or feature requests through [GitHub Issues](https://github.com/nattapon021099/schoolnest/issues), including your OS, architecture and release version. **Never post real student data, databases, backups, passwords or sensitive logs in public issues.** Coordinate privately with the maintainer before sharing security-sensitive details.
 
-Only Main opens the save dialog and selects the destination. It rechecks identity, scope and the data snapshot after encoding, writes an `export.request` intent audit, then publishes a private temporary file by rename. A failed write can therefore leave an intent audit, not a success record. Existing destination files remain untouched on validation, scope, encoding or pre-publication failure. CSV/XLSX automation writes and reads real files while stubbing the OS dialog response; installed-Windows dialog/file verification remains part of the release gate.
-
-## Student import
-
-The import workspace adds new students only. It requires school-wide `student.import` and `student.create`; `active=false` additionally requires `student.delete`. Download the empty XLSX template, fill text cells, then select a CSV UTF-8 or XLSX file through Main's native dialog. Maximum: 10,000 records and 20 MiB. XLSX must have one visible worksheet with plain text cells; numeric/date cells, formulas, rich text, hidden rows/columns, merged cells, named ranges, Excel Tables, images and external links are rejected. The ZIP/XML preflight bounds decompression, coordinates and document complexity before workbook loading.
-
-Required headers are `studentCode`, `firstName`, `lastName`; optional headers match the student export. Unknown/duplicate headers are rejected. Blank optional fields use empty text/null dates, `gender=unspecified`, `status=studying`, `active=true`. Dates use Gregorian `YYYY-MM-DD`; gender accepts `male/female/unspecified`, status accepts `studying/graduated/transferred/withdrawn/suspended`, and active accepts lowercase text `true/false`. Formula-like text beginning with `=`, `+`, `-` or `@` is rejected, including `+66` phone numbers; use `0066` when importing. Apostrophes are not silently removed.
-
-Preview shows every row's errors with pagination, an errors-only filter and full-field inspection. Duplicate codes within the file or the school (including archived students), invalid fields/dates and insufficient archival permission block the entire batch. The preview belongs to its creator, is held only in Main memory, expires after 15 minutes and is discarded on logout, document reload/window loss or navigation away. Confirmation rechecks current permissions, dates and duplicate codes inside an immediate transaction, then reuses the student service for every creation. Students, individual audits and the batch audit (including created IDs) commit together or roll back together. No guardians, accounts or enrollments are created; existing students are never updated. A used token cannot be submitted again.
-
-## Settings currently supported
-
-School identity/contact edits require school-wide `school.manage`; reading requires `school.read`. Saves validate all fields, advance optimistic versions even under clock rollback, and audit the complete change atomically. On conflict, the form keeps the draft; **โหลดข้อมูลใหม่** asks before discarding it and loading the latest record. Issued invoice snapshots do not change when school details change.
-
-Supported settings for the current Thai, single-school release:
-
-| Setting                 | Where / authority                                                 | Persistence                                   |
-| ----------------------- | ----------------------------------------------------------------- | --------------------------------------------- |
-| School identity/contact | School workspace; school-wide school management                   | SQLite, versioned and audited                 |
-| Current year/semester   | Academic workspaces; school-wide academic management              | SQLite with validated calendar relationships  |
-| Grading ranges          | Grading workspace; school-wide academic management                | SQLite; finalized-grade locks enforced        |
-| Automatic backup on/off | Backup workspace; school-wide backup + settings management        | SQLite, versioned and audited                 |
-| Account appearance      | Top bar; authenticated owner only, no administrative grant needed | SQLite, versioned and audited                 |
-| Before-login appearance | Top bar; device-only choice                                       | Local browser storage, not school backup data |
-
-Account appearance supports light/dark/system and survives restart and database restore with the account. Main rejects other-account IDs and unknown fields; there is no generic settings-key API. Missing/invalid theme values fall back to the device choice until the user saves a preference. Authenticated changes never overwrite the before-login device choice. Failed or stale saves revert the displayed theme and offer reload; system mode follows OS color changes without further writes.
-
-Thai language, Asia/Bangkok dates, THB currency and retention of 30 automatic backup files remain fixed. English UI and arbitrary timezone/retention controls are not shipped. Legacy seeded `appearance.theme`, language/timezone and retention keys are not editable policies; the supported backup flag is `backup.enabled`.
-
-## Audit history
-
-The audit workspace requires school-wide `audit.read` independently of domain/security management permissions. It provides paginated metadata, literal search, exact-action and user/system filters, and inclusive Thai-date ranges. Main never selects or searches `old_data`/`new_data`; before/after payloads are not exposed over IPC. Usernames are current labels, not historical snapshots.
-
-Migration `0016` stamps school ownership on legacy events only when it can be established. Unresolved events remain stored but hidden. New writes record ownership when the event occurs; unidentified system events and conflicting school targets are rejected. School/time/ID indexing supports stable newest-first pages. Request/prepared events describe intent, not filesystem success. The local database is not a tamper-evident audit ledger.
-
-## Backup and recovery
-
-Automatic backup defaults to enabled. Changing it requires school-wide `backup.create` and `settings.manage`, explicit confirmation, the current setting version and no backup in progress. The change and audit commit together. Disabling skips daily creation and pruning, but leaves manual/pre-migration backups and restore safety snapshots available. Enabling takes effect at the next one-minute check or launch; it does not force a duplicate backup for the same day. Missing/invalid flag values default to enabled; invalid values show a warning and can be repaired. The policy survives restart and travels with restored snapshots.
-
-The backup workspace creates manual snapshots in `userData/backups` and reveals that managed folder without accepting renderer filesystem paths. It requires school-wide `backup.create` and a completed, single-school database; the copied snapshot's school is checked too. Manual publication rechecks the current user/permission after copying. These are whole-database backups, including user records and password hashes, not permission-filtered exports.
-
-After setup, enabled automatic backups run once per Asia/Bangkok day while the app is open, with minute checks and catch-up on the next launch. Existing daily files are verified once per process before reuse. Retention keeps 30 automatic snapshots and never removes manual, pre-migration or unknown files. New backups are finalized before pruning; pruning failures retain extra files and show a warning. Automatic failures are reported and retried without stopping the app. The UI lists the latest 50 completed filenames and has explicit refresh rather than session-extending polling.
-
-Manual, automatic and pre-migration snapshots share SQLite's online backup API, private staging, DELETE-journal finalization, integrity/foreign-key checks, file fsync and rename. Ordinary failures clean staging; process termination can leave private `.backup-pending-*` directories for investigation. Operational `backup.request` intent audits precede publication in the live database (automatic requests have a null system actor); the audit is not a filesystem-success guarantee or part of its own snapshot. Shutdown waits for active backup work before closing SQLite. Closing a window/logging out can cancel an unpublished manual backup when its permission recheck fails.
-
-**In-app restore is available for the current school**, with school-wide `backup.restore` permission. Open **กู้คืนข้อมูล**, select a `.db` backup using the native picker, review the validation result, acknowledge full-data replacement/old credentials, enter your current password, and confirm in the native warning dialog (cancel is the default). The app closes and restarts through the recovery gate. This workflow requires an initialized database that can still open and a current authorized login; it is not a blank-install or unreadable-primary disaster-recovery wizard. Do not replace a database while the app is running. Never copy only a live WAL database file. Preserve the database and its WAL/SHM files when investigating a failure; contact the administrator rather than deleting them. Keep an additional copy of completed backups on protected external storage: backups on the same disk do not protect against disk loss.
-
-The Main-only restore password check now requires the current school-wide `backup.restore` session, shares login throttling/concurrency control, and rechecks session identity, account credentials, activity and permissions after scrypt. It does not create a session or issue a reusable authentication token. Every registered IPC now passes through a common request tracker: an owning request can lock out new requests and wait for earlier returned promises without waiting for itself. The restore controller invokes this gate, stops/awaits background backups separately, rechecks authorization after draining and before closing, and keeps the gate locked once SQLite closing begins. Neither guard is exposed as a standalone renderer endpoint.
-
-For blank installs or an unreadable primary, technical operators can use `yarn recovery:prepare` to build a **new, separate profile** from a trusted finalized backup. Expected school UUID/SHA-256 and backup-era restore credentials are required; existing destinations are refused. The app blocks incomplete recovery markers before opening SQLite. This does not overwrite/activate the live profile or reset passwords. Follow the [offline disaster-recovery runbook](docs/DISASTER_RECOVERY.md), including whole-profile preservation and manual activation/reconciliation. Installed-OS, large/slow-disk and physical interruption acceptance remain open. [Failure drills](docs/RECOVERY_FAILURE_TESTS.md) now cover process termination, injected journal write/fsync errors, and actual `ENOSPC` inside an isolated64MiB APFS image; this is not physical power-loss or full-SSD proof.
-
-`RestoreService` binds 15-minute previews to the exact login session, sender and school. It consumes selection tickets, refuses concurrent/replayed requests, and invalidates previews on logout, reload or renderer loss. A commit requires explicit confirmation and the current password. It records `restore.request` in the live database, includes that intent in a fresh `safety.db`, and records a nullable-actor `restore.prepared` intent in the candidate (the requester may not exist in the older snapshot). Neither audit is a filesystem-success guarantee. Before-close failures discard the preview and resume normal work; once closing starts, failures retain recovery files, clear sessions, keep IPC blocked and require restart. Main shutdown waits for restore work and schedules relaunch when required. Dedicated restore IPC initiates quit after every post-close outcome, including errors. Ambiguous failures show a native warning rather than claiming success. The workspace shows the latest recorded journal outcome and can reveal the matching school's retained safety snapshot after fingerprint/integrity checks. An older recorded outcome is not proof that a later interrupted attempt completed.
-
-Restore foundation code now stages an online copy (including committed WAL data) under `.restore/<id>`, accepts only exact known schema/migration prefixes, migrates that private copy to the current version, and checks integrity, foreign keys, school identity, setup and an active administrator's supported credential format/critical grants. It never migrates the selected source. This is not proof that the operator knows the snapshot's old password.
-
-Startup checks `restore-journal.json` **before** opening or migrating SQLite. The offline recovery engine requires closed databases and a verified safety snapshot, fingerprints the files, retains the original, and can resume the recognized move/install boundaries or return to the original when the candidate/safety is damaged. Unknown files, sidecars or journal states stop startup rather than creating an empty database. Durable terminal records prevent a later normal WAL write from replaying an old restore. The UI delegates to the maintenance-controlled flow; never invoke the offline swap helpers against a running database. Desktop tests cover native-dialog cancellation, failed-password retry, successful replacement/recovery, retained-safety reveal and post-close error/shutdown handling. Automation stubs dialog answers and supervises the replacement process after verifying relaunch was scheduled; it does not establish installed-Windows behavior. Preserve the journal, `.restore` directory, primary database and sidecars when investigating a failure—do not manually remove the journal or recovery files. Directory fsync is unavailable through Node on Windows, and installed-Windows interruption validation remains outstanding.
-
-The database and snapshots are **not encrypted**. Protect the OS account and backup directory, and use BitLocker/FileVault. A local login cannot defend against someone with filesystem or administrator access. Technical logs rotate in `userData/logs`.
-
-## Design
-
-See [PRODUCT.md](PRODUCT.md) for product decisions and [DESIGN.md](DESIGN.md) for visual tokens. Desktop minimum is 1280×720; keyboard focus, native controls, Thai-readable sans type, small radii, subtle borders, compact spacing and semantic status colors are intentional. The appearance selector supports light, dark and system themes; only this visual preference is stored in renderer localStorage.
+No project license has been selected yet. Public repository visibility is not a general license to reuse or redistribute the project; contact the maintainer before doing so. Third-party components retain their own licenses.
