@@ -40,7 +40,7 @@ Closing the only window intentionally quits this single-school application after
 
 ## SchoolNest candidates
 
-Download the public [v0.1.0-beta.1 pilot](https://github.com/nattapon021099/schoolnest/releases/tag/v0.1.0-beta.1). The [release manifest](releases/SchoolNest-v0.1.0-beta.1-manifest.json) records the SchoolNest build-source revision and exact file hashes; older School Manager inventories below are historical only.
+Download the public [v0.1.0-beta.1 pilot](https://github.com/bunnyvibe9/SchoolNest/releases/tag/v0.1.0-beta.1). The [release manifest](releases/SchoolNest-v0.1.0-beta.1-manifest.json) records the SchoolNest build-source revision and exact file hashes; older School Manager inventories below are historical only.
 
 Newly branded arm64/x64 DMG/ZIPs have been built under the SchoolNest filenames above. All archive/checksum checks passed, bundle names/ID and embedded ICNS were inspected, and the arm64 ASAR KDF/restore helper smoke passed in an isolated development host. The artwork and profile compatibility rules are documented in [BRANDING.md](BRANDING.md). These remain unsigned pilot builds; installed upgrade behavior has not been accepted.
 

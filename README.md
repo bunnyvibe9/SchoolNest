@@ -5,7 +5,7 @@
 <h1 align="center">SchoolNest</h1>
 <p align="center"><strong>Your school's daily work, in one local-first desktop app.</strong><br />ระบบบริหารจัดการโรงเรียนบนเดสก์ท็อป — ข้อมูลอยู่บนเครื่องของคุณ</p>
 <p align="center">
-  <a href="https://github.com/nattapon021099/schoolnest/releases/tag/v0.1.0-beta.1">Download pilot release</a> ·
+  <a href="https://github.com/bunnyvibe9/SchoolNest/releases/tag/v0.1.0-beta.1">Download pilot release</a> ·
   <a href="#features">Features</a> ·
   <a href="#development">Development</a> ·
   <a href="#documentation">Documentation</a>
@@ -20,12 +20,12 @@ _Actual desktop UI with synthetic test data. Light, dark and system appearance a
 
 ## Download
 
-**[SchoolNest v0.1.0-beta.1 →](https://github.com/nattapon021099/schoolnest/releases/tag/v0.1.0-beta.1)**
+**[SchoolNest v0.1.0-beta.1 →](https://github.com/bunnyvibe9/SchoolNest/releases/tag/v0.1.0-beta.1)**
 
 | Platform                  | Installer                                                                                                      | App archive                                                                                                    | Verification                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| macOS 13+ · Apple Silicon | [DMG](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.dmg) | [ZIP](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.zip) | [SHA-256](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.sha256) |
-| macOS 13+ · Intel         | [DMG](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.dmg)   | [ZIP](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.zip)   | [SHA-256](https://github.com/nattapon021099/schoolnest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.sha256)   |
+| macOS 13+ · Apple Silicon | [DMG](https://github.com/bunnyvibe9/SchoolNest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.dmg) | [ZIP](https://github.com/bunnyvibe9/SchoolNest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.zip) | [SHA-256](https://github.com/bunnyvibe9/SchoolNest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-arm64.sha256) |
+| macOS 13+ · Intel         | [DMG](https://github.com/bunnyvibe9/SchoolNest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.dmg)   | [ZIP](https://github.com/bunnyvibe9/SchoolNest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.zip)   | [SHA-256](https://github.com/bunnyvibe9/SchoolNest/releases/download/v0.1.0-beta.1/SchoolNest-0.1.0-x64.sha256)   |
 | Windows x64               | Build target configured; **no Windows installer in this release**                                              | —                                                                                                              | Installed validation pending                                                                                          |
 
 Both Mac architectures are packaged separately. Intel execution and the declared minimum OS still need validation. App/package version is `0.1.0`; the GitHub tag identifies this distribution as a beta.
@@ -73,7 +73,7 @@ Packaged data remains under `~/Library/Application Support/School Manager/` on m
 Requires **Node.js 22.12–22.x**, bundled **Yarn 4.9.4**, and native build tools if a prebuilt SQLite binary is unavailable: Python 3 plus Xcode Command Line Tools on Mac or Visual Studio Build Tools on Windows.
 
 ```sh
-git clone https://github.com/nattapon021099/schoolnest.git
+git clone https://github.com/bunnyvibe9/SchoolNest.git
 cd schoolnest
 corepack enable
 yarn install --immutable
@@ -137,6 +137,6 @@ No internal REST server, Express or SvelteKit. The compact interface is inspired
 
 ## Feedback and licensing
 
-Report reproducible bugs or feature requests through [GitHub Issues](https://github.com/nattapon021099/schoolnest/issues), including your OS, architecture and release version. **Never post real student data, databases, backups, passwords or sensitive logs in public issues.** Coordinate privately with the maintainer before sharing security-sensitive details.
+Report reproducible bugs or feature requests through [GitHub Issues](https://github.com/bunnyvibe9/SchoolNest/issues), including your OS, architecture and release version. **Never post real student data, databases, backups, passwords or sensitive logs in public issues.** Coordinate privately with the maintainer before sharing security-sensitive details.
 
 No project license has been selected yet. Public repository visibility is not a general license to reuse or redistribute the project; contact the maintainer before doing so. Third-party components retain their own licenses.
